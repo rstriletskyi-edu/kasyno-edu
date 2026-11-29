@@ -16,9 +16,7 @@
   padding: 24px;
   border: 1px solid #bfd2c4;
   border-radius: 8px;
-  background:
-    radial-gradient(circle at 50% 55%, rgb(56 109 80 / 28%), transparent 38%),
-    #153d2d;
+  background: radial-gradient(circle at 50% 55%, rgb(56 109 80 / 28%), transparent 38%), #153d2d;
   color: #f7faf7;
 }
 
@@ -122,8 +120,7 @@
 }
 
 .hidden-card {
-  background:
-    repeating-linear-gradient(45deg, #315c43 0 7px, #274f39 7px 14px);
+  background: repeating-linear-gradient(45deg, #315c43 0 7px, #274f39 7px 14px);
   border-color: #91a99a;
 }
 
