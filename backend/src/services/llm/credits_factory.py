@@ -13,6 +13,36 @@ def linear_credits(score: int) -> int:
 
 _ENGINES: dict[str, CreditsCalculator] = {
     "linear": linear_credits,
+
+    "linear_with_bonus": lambda score: (
+        linear_credits(score)
+        + max(0, min(100, score) - 90)
+    ),
+
+    "linear_perfect_bonus": lambda score: (
+        linear_credits(score)
+        + (5 if score >= 100 else 0)
+    ),
+
+    "linear_progressive_bonus": lambda score: (
+        linear_credits(score)
+        + (
+            max(0, min(100, score) - 70) // 2
+            + max(0, min(100, score) - 80)
+            + 2 * max(0, min(100, score) - 90)
+            + (5 if score == 100 else 0)
+        )
+    ),
+
+    "linear_threshold_bonus": lambda score: (
+        linear_credits(score)
+        + (5 if score >= 95 else 3 if score >= 90 else 0)
+    ),
+
+    "linear_capped_bonus": lambda score: (
+        linear_credits(score)
+        + min(5, max(0, min(100, score) - 85))
+    ),
 }
 
 
