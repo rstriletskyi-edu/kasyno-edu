@@ -140,3 +140,66 @@ W [SecurityHeadersMiddleware](../../backend/src/middlewares/security.py) skonfig
 * `X-XSS-Protection: 1; mode=block` – aktywuje filtr XSS w starszych przeglądarkach.
 * `Referrer-Policy: strict-origin-when-cross-origin` – ogranicza wyciek pełnych adresów URL w nagłówku Referer.
 
+---
+
+
+
+
+
+## 5. Bezpieczeństwo i integralność ekonomii żetonów (Credits Security & Integrity)
+
+**Zadanie:** Weryfikacja stanu żetonów (credits) i wyników po stronie logiki serwerowej, uniemożliwienie nieautoryzowanej modyfikacji danych z klienta oraz kontrola integralności transakcji.  
+**Tester / Odpowiedzialny:** Kamil Skorupski  
+**Data audytu:** 28 listopada 2026 r.  
+**Status:** ZREALIZOWANO I PRZETESTOWANO (PASS - 30/30 testów bezpieczeństwa)
+
+### 5.1. Weryfikacja kryteriów akceptacji
+
+#### Kryterium 1: Firestore Security Rules – Blokada zapisu z klienta i izolacja użytkowników
+* **Plik reguł:** [firestore.rules](../../firestore.rules) oraz [frontend/firestore.rules](../../frontend/firestore.rules).
+* **Zasady dostępu:**
+  * `match /users/{userId}`:
+    * `allow get: if isOwner(userId);` – zalogowany użytkownik ma dostęp wyłącznie do własnego dokumentu profilu.
+    * `allow list: if false;` – pobieranie listy wszystkich użytkowników jest zablokowane (ochrona przed enumeracją kont).
+    * `allow write: if false;` – bezpośredni zapis (dodawanie, modyfikacja, usuwanie) pola `credits` lub całego dokumentu z poziomu klienta w przeglądarce jest **BEZWZGLĘDNIE ZABLOKOWANY**.
+  * `match /users/{userId}/transactions/{transactionId}`:
+    * `allow read: if isOwner(userId);` – użytkownik może odczytać własną historię transakcji.
+    * `allow write: if false;` – zakaz tworzenia, edycji lub kasowania transakcji przez klienta webowego.
+  * Zapisy i aktualizacje salda odbywają się **wyłącznie po stronie zaufanego serwera backendowego (FastAPI)** za pośrednictwem **Firebase Admin SDK** z uprawnieniami Service Account, które bezpiecznie omijają Security Rules po przeprowadzeniu walidacji biznesowej.
+
+#### Kryterium 2: Helper kontroli integralności salda (`backend/src/utils/credits_integrity.py`)
+* **Implementacja:** [credits_integrity.py](../../backend/src/utils/credits_integrity.py) udostępnia funkcje:
+  * `check_credits_integrity(db, uid, raise_on_mismatch=False) -> CreditsIntegrityReport`: pobiera `users/{uid}`, sumuje pole `value` z podkolekcji `transactions`, wylicza różnicę (`discrepancy`) i sprawdza czy zachodzi relacja:
+    $$\sum_{i} \text{value}_i == \text{credits}$$
+  * `verify_credits_integrity(db, uid) -> bool`: zwraca wartość logiczną potwierdzającą spójność.
+  * W przypadku wykrycia manipulacji saldem i włączonej flagi `raise_on_mismatch=True`, helper podnosi dedykowany wyjątek domenowy `CreditsIntegrityError` (status HTTP 409 Conflict).
+
+#### Kryterium 3: Zestaw testów bezpieczeństwa ekonomii żetonów (`backend/tests/services/test_credits_security.py`)
+Zaimplementowano 30 dedykowanych testów bezpieczeństwa weryfikujących 4 kluczowe wektory ataków:
+1. **Próba zapisu salda z poziomu klienta:**
+   * Test parsowania reguł `firestore.rules` potwierdza brak uprawnień `write` dla klientów.
+   * Testy FastAPI `TestClient` potwierdzają brak możliwości wywołania metod `POST / PUT / PATCH` na endpointach profilu z polem `credits` (HTTP 405 Method Not Allowed).
+2. **Przekazanie ujemnej kwoty lub niepoprawnych typów do `add_credits` / `remove_credits`:**
+   * Weryfikacja, że próby dodania kwot ujemnych (np. `-100.0`, `-0.01`) lub zera (`0`) są odrzucane z błędem `ValueError: Credits value must be positive`.
+   * Weryfikacja, że manipulacje parametrami w `remove_credits` z ujemnymi kwotami (próba odwrócenia znaku) są blokowane.
+   * Odrzucanie typów nieliczbowych (`bool`, `str`, `None`, `NaN`, `Infinity`).
+3. **Próba operacji na cudzym UID:**
+   * Zabezpieczenie przed manipulacją ścieżkami Firestore (*Path Traversal*, np. `"../other_user"`, `"victim/profile"`).
+   * Izolacja operacji – operacje użytkownika `user_alice` są ściśle ograniczone do `users/alice-123` i nie wpływają na stan konta `user_bob`.
+4. **Wykrycie rozjazdu między transakcjami a saldem:**
+   * Poprawne przejście walidacji dla spójnych kont z historią transakcji.
+   * Wykrycie sztucznie zawyżonego salda (np. ręczna zmiana `credits` na 1000 przy sumie transakcji równej 60) – zgłoszenie rozjazdu `discrepancy = 940.0` oraz rzucenie `CreditsIntegrityError`.
+   * Wykrycie sztucznie zaniżonego salda.
+
+### 5.2. Podsumowanie wyników testów bezpieczeństwa ekonomii żetonów
+
+| Grupa testowa | Liczba testów | Opis sprawdzanego scenariusza | Wynik |
+| :--- | :---: | :--- | :---: |
+| **Próba zapisu salda z poziomu klienta** | 5 | Weryfikacja reguł `firestore.rules` pod kątem `write: if false`, brak możliwości modyfikacji credits przez zapytania HTTP do API (`POST`, `PUT`, `PATCH`). | **PASSED** |
+| **Próba zasilenia/odjęcia kwoty ujemnej lub zera** | 9 | Testy `add_credits` oraz `remove_credits` z wartościami `-100.0`, `-0.01`, `0`, wartościami nieliczbowymi (`"100"`, `None`, `True`, `NaN`, `Inf`). | **PASSED** |
+| **Próba operacji na cudzym UID / Path Traversal** | 6 | Weryfikacja ochrony przed manipulacją identyfikatorem użytkownika (`../victim`, `user/123/bad`), sprawdzanie pełnej izolacji konta Alice i Boba. | **PASSED** |
+| **Wykrycie rozjazdu między transakcjami a credits** | 7 | Wykrycie sztucznego zawyżenia salda (tampering), wykrycie zaniżenia salda, brak dokumentu, puste transakcje, rzucanie `CreditsIntegrityError`. | **PASSED** |
+| **Atomowość transakcji Firestore** | 3 | Sprawdzenie jednoczesnego zapisu salda i transakcji w jednej operacji atomowej, weryfikacja stanu początkowego konta. | **PASSED** |
+
+**Wynik zbiorczy:** 30/30 testów bezpieczeństwa ekonomii żetonów zaliczonych pomyślnie (**100% PASS** w 0.07s). Brak regresji w pozostałych testach backendu (456/456 PASS) i frontendu (83/83 PASS).
+
