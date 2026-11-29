@@ -1,1 +1,245 @@
-<p>roulette works!</p>
+<main class="roulette">
+  <header class="roulette-header">
+    <div>
+      <p class="eyebrow">European roulette</p>
+      <h1>Ruletka</h1>
+    </div>
+    <p class="header-note">Pick your bet, set a stake, and spin</p>
+  </header>
+
+  <section class="game-stage" aria-label="Roulette wheel and round result">
+    <div class="wheel-area">
+      <div class="wheel-pointer" aria-hidden="true"></div>
+      <svg
+        class="wheel-face"
+        viewBox="0 0 320 320"
+        role="img"
+        aria-label="European roulette wheel"
+        [style.transform]="'rotate(' + wheelRotation() + 'deg)'"
+        (transitionend)="onWheelTransitionEnd($event)"
+      >
+        <circle cx="160" cy="160" r="158" class="wheel-rim" />
+        @for (pocket of wheelPockets; track pocket.number) {
+          <path [attr.d]="pocket.path" [class]="pocket.color" class="wheel-pocket" />
+          <text
+            [attr.x]="pocket.labelX"
+            [attr.y]="pocket.labelY"
+            [attr.transform]="
+              'rotate(' + pocket.labelRotation + ' ' + pocket.labelX + ' ' + pocket.labelY + ')'
+            "
+            class="wheel-label"
+          >
+            {{ pocket.number }}
+          </text>
+        }
+        <circle cx="160" cy="160" r="68" class="wheel-hub" />
+        <text x="160" y="156" class="hub-title">RULETA</text>
+        <text x="160" y="174" class="hub-subtitle">EUROPEAN</text>
+      </svg>
+    </div>
+
+    <div class="round-panel" aria-live="polite">
+      @if (showRound() && roundResult(); as round) {
+        <p class="eyebrow">Last spin</p>
+        <div
+          class="winning-pocket"
+          [class.green]="round.color === 'green'"
+          [class.red]="round.color === 'red'"
+          [class.black]="round.color === 'black'"
+        >
+          <span class="pocket-caption">Winning pocket</span>
+          <span class="pocket-number">{{ round.winning_number }}</span>
+          <span class="pocket-color">{{ round.color }}</span>
+        </div>
+        <p
+          class="round-outcome"
+          [class.positive]="round.net_profit > 0"
+          [class.negative]="round.net_profit < 0"
+        >
+          @if (round.net_profit > 0) {
+            You won
+          } @else if (round.net_profit < 0) {
+            You lost
+          } @else {
+            Break even
+          }
+        </p>
+        <dl class="round-values">
+          <div>
+            <dt>Payout</dt>
+            <dd>{{ round.total_payout }} credits</dd>
+          </div>
+          <div>
+            <dt>Updated balance</dt>
+            <dd>{{ round.new_balance }} credits</dd>
+          </div>
+        </dl>
+      } @else if (waitingForResult()) {
+        <p class="eyebrow">Spin in progress</p>
+        <div class="waiting-indicator" aria-hidden="true"></div>
+        <p class="waiting-message">Wheel is spinning…</p>
+      } @else if (awaitingIntegration()) {
+        <div class="waiting-indicator idle" aria-hidden="true">i</div>
+        <p class="eyebrow">View-only demo</p>
+        <p class="waiting-message">
+          Spin animation finished. No result or payout is generated here; backend integration is
+          needed to show the round.
+        </p>
+      } @else {
+        <p class="eyebrow">Ready to play</p>
+        <div class="waiting-indicator idle" aria-hidden="true">?</div>
+        <p class="waiting-message">Your result will appear here.</p>
+      }
+    </div>
+  </section>
+
+  <section class="bet-panel" aria-labelledby="bet-heading">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Place your bet</p>
+        <h2 id="bet-heading">Choose bet type</h2>
+      </div>
+      @if (betMode() === 'inside' && selectedBet(); as bet) {
+        <span class="selection-hint"
+          >Choose {{ bet.requiredNumbers }}
+          {{ bet.requiredNumbers === 1 ? 'number' : 'numbers' }} on the table</span
+        >
+      }
+    </div>
+
+    <div class="bet-mode" role="group" aria-label="Bet category">
+      <button
+        type="button"
+        [class.active]="betMode() === 'inside'"
+        [attr.aria-pressed]="betMode() === 'inside'"
+        (click)="setBetMode('inside')"
+      >
+        Inside bets
+      </button>
+      <button
+        type="button"
+        [class.active]="betMode() === 'outside'"
+        [attr.aria-pressed]="betMode() === 'outside'"
+        (click)="setBetMode('outside')"
+      >
+        Outside bets
+      </button>
+    </div>
+
+    @if (betMode() === 'inside') {
+      <div class="bet-type-list" role="group" aria-label="Inside bet type">
+        @for (bet of insideBets; track bet.type) {
+          <button
+            type="button"
+            [class.active]="betType() === bet.type"
+            [attr.aria-pressed]="betType() === bet.type"
+            (click)="setBetType(bet.type)"
+          >
+            {{ bet.label }}
+          </button>
+        }
+      </div>
+
+      <div class="number-table" role="group" aria-label="Roulette number table">
+        @for (number of numbers; track number) {
+          <button
+            type="button"
+            class="number-cell"
+            [class.green]="number === 0"
+            [class.red]="number !== 0 && pocketColor(number) === 'red'"
+            [class.black]="number !== 0 && pocketColor(number) === 'black'"
+            [class.selected]="isNumberSelected(number)"
+            [attr.aria-pressed]="isNumberSelected(number)"
+            [attr.aria-label]="'Pocket ' + number"
+            (click)="toggleNumber(number)"
+          >
+            {{ number }}
+          </button>
+        }
+      </div>
+      @if (selectedNumbers().length > 0 && !insideSelectionIsValid()) {
+        <p class="validation-message" role="status">
+          Selected pockets do not form a valid {{ betType().replace('_', ' ') }} bet.
+        </p>
+      }
+    } @else {
+      <div class="bet-type-list outside-bets" role="group" aria-label="Outside bet type">
+        @for (bet of outsideBets; track bet.type) {
+          <button
+            type="button"
+            [class.active]="betType() === bet.type"
+            [class.red-bet]="bet.type === 'red'"
+            [class.black-bet]="bet.type === 'black'"
+            [attr.aria-pressed]="betType() === bet.type"
+            (click)="setBetType(bet.type)"
+          >
+            {{ bet.label }}
+          </button>
+        }
+      </div>
+
+      @if (betType() === 'dozen' || betType() === 'column') {
+        <div
+          class="selection-options"
+          role="group"
+          [attr.aria-label]="betType() === 'dozen' ? 'Choose dozen' : 'Choose column'"
+        >
+          @for (option of [1, 2, 3]; track option) {
+            <button
+              type="button"
+              [class.active]="selection() === option"
+              [attr.aria-pressed]="selection() === option"
+              (click)="setSelection(option)"
+            >
+              {{ betType() === 'dozen' ? 'Dozen' : 'Column' }} {{ option }}
+            </button>
+          }
+        </div>
+      }
+    }
+
+    <div class="stake-section">
+      <label class="field-label" for="roulette-stake">Stake</label>
+      <div class="quick-stakes" role="group" aria-label="Quick stake amounts">
+        @for (amount of quickStakes; track amount) {
+          <button
+            type="button"
+            [class.active]="stake() === amount"
+            [attr.aria-pressed]="stake() === amount"
+            (click)="setStake(amount)"
+          >
+            {{ amount }}
+          </button>
+        }
+      </div>
+      <div class="stake-input-wrap">
+        <input
+          id="roulette-stake"
+          type="number"
+          min="1"
+          max="1000"
+          step="1"
+          required
+          [ngModel]="stake()"
+          (ngModelChange)="onStakeChange($event)"
+          aria-describedby="stake-help"
+        />
+        <span>credits</span>
+      </div>
+      <p id="stake-help" class="field-help">
+        Choose a chip or enter a whole number from 1 to 1,000.
+      </p>
+      @if (stake() !== null && !stakeIsValid()) {
+        <p class="validation-message" role="alert">Stake must be a whole number from 1 to 1,000.</p>
+      }
+    </div>
+
+    <button class="spin-button" type="button" [disabled]="!canSpin()" (click)="spin()">
+      @if (waitingForResult()) {
+        Waiting for result…
+      } @else {
+        Place bet &amp; spin
+      }
+    </button>
+  </section>
+</main>
