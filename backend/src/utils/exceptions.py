@@ -94,6 +94,11 @@ class InsufficientCreditsError(AppError):
     detail = "Insufficient credits"
 
 
+class CreditsIntegrityError(AppError):
+    status_code = status.HTTP_409_CONFLICT
+    detail = "Credits integrity check failed: balance does not match transaction history"
+
+
 class BetLimitExceededError(AppError):
     status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
     detail = "Bet exceeds configured table limits"

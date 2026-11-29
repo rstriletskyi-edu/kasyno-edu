@@ -1,0 +1,41 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Sprawdzenie, czy żądanie pochodzi od zalogowanego użytkownika
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Sprawdzenie, czy zalogowany użytkownik jest właścicielem dokumentu
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Kolekcja profilów użytkowników users/{userId}:
+    // 1. Zalogowany użytkownik może odczytać (get) wyłącznie własny dokument.
+    // 2. Pobieranie listy użytkowników (list) jest zablokowane (ochrona przed enumeracją).
+    // 3. Bezpośredni zapis (create, update, delete) z przeglądarki jest całkowicie ZABLOKOWANY.
+    //    Zapis credits oraz modyfikacje dokumentu zachodzą wyłącznie przez backend
+    //    FastAPI za pomocą Firebase Admin SDK (uprawnienia serwisowe omijające Security Rules).
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow write: if false;
+
+      // Podkolekcja transakcji users/{userId}/transactions/{transactionId}:
+      // Klient webowy ma prawo odczytać historię swoich transakcji,
+      // lecz ma BEZWZGLĘDNY ZAKAZ zapisu (dodawania, modyfikowania, usuwania).
+      match /transactions/{transactionId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+    }
+
+    // Domyślna blokada dla wszelkich innych kolekcji
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
