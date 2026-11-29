@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { catchError, of, tap, throwError } from 'rxjs';
+import { tap } from 'rxjs';
+import { catchError, of, throwError } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 
@@ -22,6 +23,10 @@ export class CurrentUserService {
     return this.http
       .get<CurrentUser>(`${environment.apiUrl}/auth/me`)
       .pipe(tap((user) => this.credits.set(user.profile.credits)));
+  }
+
+  refreshCredits() {
+    this.getMe().subscribe({ error: () => undefined });
   }
 
   /**

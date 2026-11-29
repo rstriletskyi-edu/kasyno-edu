@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { CurrentUserService } from '../../services/current-user.service';
 import { FirebaseAuthService } from '../../services/firebase-auth.service';
 import { SessionStorageService } from '../../services/session-storage.service';
+import { CurrentUserService } from '../../services/current-user.service';
 import { FLASHCARD_STATE_STORAGE_KEY } from '../learning-section/display-cards/display-cards';
 import {
   LearningSection,
@@ -22,11 +23,13 @@ export class NavBar implements OnInit {
   private readonly users = inject(CurrentUserService);
 
   readonly credits = this.users.credits;
+
+  readonly credits = this.users.credits;
   readonly isLoggingOut = signal(false);
   readonly logoutError = signal('');
 
   ngOnInit(): void {
-    this.users.getMe().subscribe({ error: () => this.users.credits.set(0) });
+    this.users.refreshCredits();
   }
 
   resetLearningSession(): void {
