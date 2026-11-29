@@ -84,6 +84,13 @@ class FakeTransactionsCollection:
         self._state["next_tx_id"] = seq + 1
         return FakeTransactionRef(f"tx-{seq}", self._state)
 
+    def get(self) -> list[Mock]:
+        tx_list = list(self._state.get("transactions", [])) + list(self._state.get("direct_transactions", []))
+        return [Mock(id=tx_id, to_dict=Mock(return_value=dict(data))) for tx_id, data in tx_list]
+
+    def stream(self):
+        return iter(self.get())
+
 
 class FakeUserDocument:
     def __init__(self, state: dict[str, object]) -> None:
