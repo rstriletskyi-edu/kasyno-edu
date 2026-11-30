@@ -33,15 +33,9 @@ export class GameSection {
     this.dropdownOpen.update((open) => !open);
   }
 
-  selectGame(game: GameOption): void {
-    this.selectedGame.set(game);
+  async selectGame(game: GameOption): Promise<void> {
     this.dropdownOpen.set(false);
-    this.error.set(false);
-    this.errorMessage.set('');
-  }
-
-  async playGame(): Promise<void> {
-    if (!this.selectedGame() || this.loading()) {
+    if (this.loading()) {
       return;
     }
 
@@ -51,6 +45,7 @@ export class GameSection {
 
     try {
       if (!this.auth.isConfigured) {
+        this.selectedGame.set(null);
         this.error.set(true);
         this.errorMessage.set('Użytkownik niezalogowany. Zaloguj się, aby rozpocząć grę.');
         return;
@@ -58,11 +53,15 @@ export class GameSection {
 
       const user = await this.auth.getCurrentUser();
       if (!user) {
+        this.selectedGame.set(null);
         this.error.set(true);
         this.errorMessage.set('Użytkownik niezalogowany. Zaloguj się, aby rozpocząć grę.');
         return;
       }
+
+      this.selectedGame.set(game);
     } catch {
+      this.selectedGame.set(null);
       this.error.set(true);
       this.errorMessage.set('Użytkownik niezalogowany. Zaloguj się, aby rozpocząć grę.');
     } finally {
