@@ -8,11 +8,12 @@ from fastapi.responses import JSONResponse
 
 from src.configs.settings import get_settings
 from src.middlewares.security import RateLimiterMiddleware, SecurityHeadersMiddleware
-from src.routes import auth, blackjack, flashcards, health, llm, ruleta, slots, users
+from src.routes import auth, blackjack, flashcards, health, leaderboards, llm, ruleta, slots, users
 from src.services.flashcard_service import FlashcardService
 from src.services.games.blackjack_service import BlackjackSessionStore
+from src.services.leaderboard_service import LeaderboardService
 from src.services.llm.evaluation_service import EvaluationService
-from src.services.firebase_service import init_firebase
+from src.services.firebase_service import get_firestore, init_firebase
 from src.utils.exceptions import AppError
 
 logging.basicConfig(level=logging.INFO)
@@ -53,6 +54,10 @@ def create_app(rate_limit_max: int = 100, rate_limit_window: int = 60) -> FastAP
         settings, FlashcardService(settings.questions_path)
     )
     app.state.blackjack_store = BlackjackSessionStore()
+    # get_firestore is passed, not called: Firebase is initialized later, in lifespan.
+    app.state.leaderboard_service = LeaderboardService(
+        get_firestore, settings.leaderboard_cache_ttl_seconds
+    )
     app.include_router(health.router, prefix=settings.api_prefix)
     app.include_router(auth.router, prefix=settings.api_prefix)
     app.include_router(flashcards.router, prefix=settings.api_prefix)
@@ -61,6 +66,7 @@ def create_app(rate_limit_max: int = 100, rate_limit_window: int = 60) -> FastAP
     app.include_router(slots.router, prefix=settings.api_prefix)
     app.include_router(blackjack.router, prefix=settings.api_prefix)
     app.include_router(users.router, prefix=settings.api_prefix)
+    app.include_router(leaderboards.router, prefix=settings.api_prefix)
 
     return app
 

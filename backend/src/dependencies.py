@@ -9,6 +9,7 @@ from src.models.auth import AuthenticatedUser
 from src.services.auth_service import AuthService
 from src.services.llm.evaluation_service import EvaluationService
 from src.services.health_service import HealthService
+from src.services.leaderboard_service import LeaderboardService
 from src.services.firebase_service import get_firestore
 from src.services.flashcard_service import FlashcardService
 from src.services.games.blackjack_service import BlackjackService, BlackjackSessionStore
@@ -54,6 +55,10 @@ def get_evaluation_service(request: Request) -> EvaluationService:
 
 def get_flashcard_service(settings: Settings = Depends(get_settings)) -> FlashcardService:
     return FlashcardService(settings.questions_path)
+
+
+def get_leaderboard_service(request: Request) -> LeaderboardService:
+    return request.app.state.leaderboard_service
 
 
 def get_ruleta_service(
