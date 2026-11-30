@@ -34,7 +34,7 @@ def _build_service(
 
 
 @pytest.mark.anyio
-async def test_evaluate_calls_user_service_add_credits_with_reason(
+async def test_evaluate_records_flashcard_stats_and_credits(
     make_settings: Callable[..., Settings],
 ) -> None:
     user_service = Mock(spec=UserService)
@@ -49,13 +49,17 @@ async def test_evaluate_calls_user_service_add_credits_with_reason(
     )
 
     assert result.credits_received == 8
-    user_service.add_credits.assert_called_once_with(
-        user, 8, EvaluationService.CREDITS_REASON
+    user_service.record_flashcard_evaluation.assert_called_once_with(
+        user,
+        verdict=Verdict.PARTIAL,
+        score=85,
+        credits_received=8,
+        reason=EvaluationService.CREDITS_REASON,
     )
 
 
 @pytest.mark.anyio
-async def test_evaluate_does_not_call_add_credits_when_zero_credits(
+async def test_evaluate_records_flashcard_stats_even_when_zero_credits(
     make_settings: Callable[..., Settings],
 ) -> None:
     user_service = Mock(spec=UserService)
@@ -77,7 +81,13 @@ async def test_evaluate_does_not_call_add_credits_when_zero_credits(
     )
 
     assert result.credits_received == 0
-    user_service.add_credits.assert_not_called()
+    user_service.record_flashcard_evaluation.assert_called_once_with(
+        user,
+        verdict=Verdict.INCORRECT,
+        score=9,
+        credits_received=0,
+        reason=EvaluationService.CREDITS_REASON,
+    )
 
 
 @pytest.mark.anyio
@@ -117,6 +127,14 @@ async def test_evaluate_without_injected_user_service_resolves_firestore_lazily(
     assert result.credits_received == 8
     assert db.state["credits"] == 108.0
     assert db.state["transactions"][0][1]["Reason"] == EvaluationService.CREDITS_REASON
+    assert db.state["doc_data"]["stats"]["flashcards"] == {
+        "answered": 1,
+        "correct": 0,
+        "partial": 1,
+        "incorrect": 0,
+        "total_score_sum": 85,
+        "credits_earned": 8,
+    }
 
 
 @pytest.mark.anyio

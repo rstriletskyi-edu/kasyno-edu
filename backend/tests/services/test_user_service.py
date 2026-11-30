@@ -3,6 +3,8 @@ from google.auth.exceptions import GoogleAuthError
 from google.cloud.firestore import SERVER_TIMESTAMP
 import pytest
 
+from src.models.evaluation import Verdict
+from src.models.user import GameType
 from src.services.user_service import UserService
 from src.utils.exceptions import (
     AuthenticationError,
@@ -185,10 +187,37 @@ def test_register_user_creates_profile_once_and_rejects_duplicates() -> None:
 
     assert created.uid == DEFAULT_UID
     assert created.profile.credits == 0
-    assert db.user_doc.create_calls == [{"created_at": SERVER_TIMESTAMP, "credits": 0}]
+    assert db.user_doc.create_calls == [
+        {"created_at": SERVER_TIMESTAMP, "credits": 0, "display_name": "Learner"}
+    ]
 
     with pytest.raises(ProfileAlreadyExistsError):
         UserService(db).register_user(make_user())  # type: ignore[arg-type]
+
+    no_name_db = FakeFirestoreDB(exists=False)
+    UserService(no_name_db).register_user(make_user(display_name="   "))  # type: ignore[arg-type]
+    assert no_name_db.user_doc.create_calls == [{"created_at": SERVER_TIMESTAMP, "credits": 0}]
+
+
+def test_get_current_user_display_name_backfill_behavior() -> None:
+    # Missing display_name on Firestore doc -> backfilled from token.
+    db_missing_name = FakeFirestoreDB(credits=10)
+    result = UserService(db_missing_name).get_current_user(make_user(display_name="  Alice  "))  # type: ignore[arg-type]
+    assert result.profile.credits == 10
+    assert db_missing_name.user_doc.update_calls == [(({"display_name": "Alice"},), {})]
+    assert db_missing_name.state["doc_data"]["display_name"] == "Alice"
+
+    # Already present display_name -> never overwritten.
+    db_with_name = FakeFirestoreDB(credits=10, extra_fields={"display_name": "StoredName"})
+    UserService(db_with_name).get_current_user(make_user(display_name="NewName"))  # type: ignore[arg-type]
+    assert db_with_name.user_doc.update_calls == []
+    assert db_with_name.state["doc_data"]["display_name"] == "StoredName"
+
+    # Backfill Firestore error -> logged and still returns profile.
+    db_err = FakeFirestoreDB(credits=10, update_error=PermissionDenied("denied"))
+    err_result = UserService(db_err).get_current_user(make_user(display_name="Alice"))  # type: ignore[arg-type]
+    assert err_result.profile.credits == 10
+    assert db_err.user_doc.update_calls == [(({"display_name": "Alice"},), {})]
 
 
 # --- settle_game_wager ---
@@ -443,3 +472,282 @@ def test_credit_game_payout_validates_inputs_handles_errors_and_retries_aborted(
     assert retry_db.state["transactions"] == [
         ("tx-2", {"value": 50.0, "Reason": "win", "timestamp": SERVER_TIMESTAMP})
     ]
+
+
+# --- user statistics tracking & retrieval ---
+
+
+def test_record_flashcard_evaluation_updates_verdicts_scores_credits_and_retries() -> None:
+    db = FakeFirestoreDB(credits=100)
+    service = UserService(db)  # type: ignore[arg-type]
+    user = make_user()
+
+    service.record_flashcard_evaluation(
+        user, verdict=Verdict.CORRECT, score=100, credits_received=10, reason="Ocena fiszki"
+    )
+    service.record_flashcard_evaluation(
+        user, verdict=Verdict.PARTIAL, score=65, credits_received=5, reason="Ocena fiszki"
+    )
+    service.record_flashcard_evaluation(
+        user, verdict=Verdict.INCORRECT, score=0, credits_received=0, reason="Ocena fiszki"
+    )
+
+    assert db.state["credits"] == 115.0
+    assert db.state["doc_data"]["stats"]["flashcards"] == {
+        "answered": 3,
+        "correct": 1,
+        "partial": 1,
+        "incorrect": 1,
+        "total_score_sum": 165,
+        "credits_earned": 15,
+    }
+    assert len(db.state["transactions"]) == 2
+
+    def concurrent_eval(attempt: int, state: dict[str, object]) -> None:
+        if attempt == 1:
+            state["credits"] = 200
+            state["doc_data"]["stats"] = {
+                "flashcards": {
+                    "answered": 1,
+                    "correct": 1,
+                    "partial": 0,
+                    "incorrect": 0,
+                    "total_score_sum": 90,
+                    "credits_earned": 9,
+                }
+            }
+
+    retry_db = FakeFirestoreDB(
+        credits=100,
+        commit_errors=[Aborted("concurrent write")],
+        on_retry=concurrent_eval,
+    )
+    UserService(retry_db).record_flashcard_evaluation(  # type: ignore[arg-type]
+        user, verdict=Verdict.PARTIAL, score=70, credits_received=7, reason="Ocena fiszki"
+    )
+    assert retry_db.transactions[0].attempts == 2
+    assert retry_db.state["credits"] == 207.0
+    assert retry_db.state["doc_data"]["stats"]["flashcards"] == {
+        "answered": 2,
+        "correct": 1,
+        "partial": 1,
+        "incorrect": 0,
+        "total_score_sum": 160,
+        "credits_earned": 16,
+    }
+
+
+def test_record_flashcard_evaluation_validation_and_errors() -> None:
+    db = FakeFirestoreDB(credits=100)
+    service = UserService(db)  # type: ignore[arg-type]
+    user = make_user()
+
+    with pytest.raises(ValueError):
+        service.record_flashcard_evaluation(
+            user, verdict="correct", score=100, credits_received=10, reason="x"  # type: ignore[arg-type]
+        )
+    with pytest.raises(ValueError):
+        service.record_flashcard_evaluation(
+            user, verdict=Verdict.CORRECT, score=-1, credits_received=0, reason="x"
+        )
+    with pytest.raises(ValueError):
+        service.record_flashcard_evaluation(
+            user, verdict=Verdict.CORRECT, score=101, credits_received=0, reason="x"
+        )
+    with pytest.raises(ValueError):
+        service.record_flashcard_evaluation(
+            user, verdict=Verdict.CORRECT, score=True, credits_received=0, reason="x"  # type: ignore[arg-type]
+        )
+    with pytest.raises(ValueError):
+        service.record_flashcard_evaluation(
+            user, verdict=Verdict.CORRECT, score=50, credits_received=-1, reason="x"
+        )
+    with pytest.raises(AuthenticationError):
+        service.record_flashcard_evaluation(
+            make_user("a/b"), verdict=Verdict.CORRECT, score=50, credits_received=0, reason="x"
+        )
+
+    missing_db = FakeFirestoreDB(exists=False)
+    with pytest.raises(ProfileUnavailableError):
+        UserService(missing_db).record_flashcard_evaluation(  # type: ignore[arg-type]
+            user, verdict=Verdict.INCORRECT, score=0, credits_received=0, reason="x"
+        )
+
+    err_db = FakeFirestoreDB(get_error=PermissionDenied("denied"))
+    with pytest.raises(ProfileUnavailableError):
+        UserService(err_db).record_flashcard_evaluation(  # type: ignore[arg-type]
+            user, verdict=Verdict.INCORRECT, score=0, credits_received=0, reason="x"
+        )
+
+
+def test_game_stats_recording_per_game_rules_and_retries() -> None:
+    db = FakeFirestoreDB(credits=1000)
+    service = UserService(db)  # type: ignore[arg-type]
+    user = make_user()
+
+    # Ruleta: biggest_win = net profit (payout - bet)
+    service.settle_game_wager(user, 20, 70, "bet", "win", game=GameType.RULETA)
+    service.settle_game_wager(user, 100, 0, "bet", "win", game=GameType.RULETA)
+
+    # Slots: biggest_win = gross payout (payout)
+    service.settle_game_wager(user, 10, 500, "bet", "win", game=GameType.SLOTS)
+    service.settle_game_wager(user, 25, 0, "bet", "win", game=GameType.SLOTS)
+
+    # Blackjack: push is NOT a win and does NOT bump biggest_win; forfeit records loss
+    service.credit_game_payout(user, 30, "push", game=GameType.BLACKJACK, bet=30)
+    service.record_game_result(user, game=GameType.BLACKJACK, bet=50, payout=0)
+    service.credit_game_payout(user, 100, "win", game=GameType.BLACKJACK, bet=40)
+
+    games = db.state["doc_data"]["stats"]["games"]
+    assert games["ruleta"] == {
+        "rounds_played": 2,
+        "games_won": 1,
+        "total_wagered": 120,
+        "total_payout": 70,
+        "net_credits": -50,
+        "biggest_bet": 100,
+        "biggest_win": 50,
+    }
+    assert games["slots"] == {
+        "rounds_played": 2,
+        "games_won": 1,
+        "total_wagered": 35,
+        "total_payout": 500,
+        "net_credits": 465,
+        "biggest_bet": 25,
+        "biggest_win": 500,
+    }
+    assert games["blackjack"] == {
+        "rounds_played": 3,
+        "games_won": 1,
+        "total_wagered": 120,
+        "total_payout": 130,
+        "net_credits": 10,
+        "biggest_bet": 50,
+        "biggest_win": 60,
+    }
+
+    def concurrent_result(attempt: int, state: dict[str, object]) -> None:
+        if attempt == 1:
+            state["doc_data"]["stats"] = {
+                "games": {
+                    "blackjack": {
+                        "rounds_played": 1,
+                        "games_won": 0,
+                        "total_wagered": 10,
+                        "total_payout": 0,
+                        "net_credits": -10,
+                        "biggest_bet": 10,
+                        "biggest_win": 0,
+                    }
+                }
+            }
+
+    retry_db = FakeFirestoreDB(
+        credits=500,
+        commit_errors=[Aborted("concurrent write")],
+        on_retry=concurrent_result,
+    )
+    UserService(retry_db).record_game_result(user, game=GameType.BLACKJACK, bet=20, payout=0)  # type: ignore[arg-type]
+    assert retry_db.transactions[0].attempts == 2
+    assert retry_db.state["doc_data"]["stats"]["games"]["blackjack"] == {
+        "rounds_played": 2,
+        "games_won": 0,
+        "total_wagered": 30,
+        "total_payout": 0,
+        "net_credits": -30,
+        "biggest_bet": 20,
+        "biggest_win": 0,
+    }
+
+
+def test_get_user_stats_defaults_legacy_docs_and_aggregates_populated_stats() -> None:
+    legacy_db = FakeFirestoreDB(credits=10)
+    legacy_stats = UserService(legacy_db).get_user_stats(make_user())  # type: ignore[arg-type]
+    assert legacy_stats.model_dump() == {
+        "flashcards": {
+            "answered": 0,
+            "correct": 0,
+            "partial": 0,
+            "incorrect": 0,
+            "total_score_sum": 0,
+            "credits_earned": 0,
+            "average_score": 0.0,
+            "accuracy_rate": 0.0,
+        },
+        "games": {
+            "ruleta": {
+                "rounds_played": 0,
+                "games_won": 0,
+                "total_wagered": 0,
+                "total_payout": 0,
+                "net_credits": 0,
+                "biggest_bet": 0,
+                "biggest_win": 0,
+            },
+            "slots": {
+                "rounds_played": 0,
+                "games_won": 0,
+                "total_wagered": 0,
+                "total_payout": 0,
+                "net_credits": 0,
+                "biggest_bet": 0,
+                "biggest_win": 0,
+            },
+            "blackjack": {
+                "rounds_played": 0,
+                "games_won": 0,
+                "total_wagered": 0,
+                "total_payout": 0,
+                "net_credits": 0,
+                "biggest_bet": 0,
+                "biggest_win": 0,
+            },
+            "games_played": 0,
+            "games_won": 0,
+            "total_wagered": 0,
+            "total_payout": 0,
+            "net_game_profit": 0,
+            "biggest_bet": 0,
+            "biggest_win": 0,
+        },
+    }
+
+    db = FakeFirestoreDB(credits=1000)
+    service = UserService(db)  # type: ignore[arg-type]
+    user = make_user()
+    service.record_flashcard_evaluation(
+        user, verdict=Verdict.CORRECT, score=100, credits_received=10, reason="Ocena fiszki"
+    )
+    service.record_flashcard_evaluation(
+        user, verdict=Verdict.PARTIAL, score=75, credits_received=7, reason="Ocena fiszki"
+    )
+    service.record_flashcard_evaluation(
+        user, verdict=Verdict.INCORRECT, score=0, credits_received=0, reason="Ocena fiszki"
+    )
+    service.settle_game_wager(user, 50, 0, "bet", "win", game=GameType.RULETA)
+    service.settle_game_wager(user, 10, 500, "bet", "win", game=GameType.SLOTS)
+    service.settle_game_wager(user, 20, 50, "bet", "win", game=GameType.BLACKJACK)
+
+    stats = service.get_user_stats(user)
+    assert stats.flashcards.answered == 3
+    assert stats.flashcards.average_score == 58.33
+    assert stats.flashcards.accuracy_rate == 33.33
+    assert stats.flashcards.credits_earned == 17
+    assert stats.games.ruleta.net_credits == -50
+    assert stats.games.slots.biggest_win == 500
+    assert stats.games.blackjack.biggest_win == 30
+    assert stats.games.games_played == 3
+    assert stats.games.games_won == 2
+    assert stats.games.total_wagered == 80
+    assert stats.games.total_payout == 550
+    assert stats.games.net_game_profit == 470
+    assert stats.games.biggest_bet == 50
+    assert stats.games.biggest_win == 500
+
+    with pytest.raises(AuthenticationError):
+        service.get_user_stats(make_user("a/b"))
+    with pytest.raises(ProfileUnavailableError):
+        UserService(FakeFirestoreDB(exists=False)).get_user_stats(user)  # type: ignore[arg-type]
+    with pytest.raises(ProfileUnavailableError):
+        UserService(FakeFirestoreDB(get_error=PermissionDenied("denied"))).get_user_stats(user)  # type: ignore[arg-type]

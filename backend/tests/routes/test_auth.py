@@ -31,7 +31,10 @@ def auth_client(
 def test_me_reads_only_token_uid_and_does_not_overwrite_existing_profile(
     auth_client: Callable[..., tuple[TestClient, FakeFirestoreDB]],
 ) -> None:
-    client, db = auth_client(credits=0, extra_fields={"tokens": 999})
+    client, db = auth_client(
+        credits=0,
+        extra_fields={"tokens": 999, "display_name": "Learner"},
+    )
 
     response = client.get("/api/auth/me?uid=someone-else", headers=AUTH_HEADERS)
 
@@ -47,6 +50,30 @@ def test_me_reads_only_token_uid_and_does_not_overwrite_existing_profile(
     assert db.seen_uids == [DEFAULT_UID]
     assert db.user_doc.create_calls == []
     assert db.user_doc.set_calls == []
+    assert db.user_doc.update_calls == []
+
+
+def test_me_backfills_missing_display_name_and_ignores_backfill_errors(
+    auth_client: Callable[..., tuple[TestClient, FakeFirestoreDB]],
+) -> None:
+    client, db = auth_client(credits=15)
+
+    response = client.get("/api/auth/me", headers=AUTH_HEADERS)
+
+    assert response.status_code == 200
+    assert response.json()["profile"] == {"created_at": "2026-11-12T00:00:00Z", "credits": 15}
+    assert db.user_doc.update_calls == [(({"display_name": "Learner"},), {})]
+    assert db.state["doc_data"]["display_name"] == "Learner"
+
+    err_client, err_db = auth_client(
+        credits=15,
+        update_error=FirestorePermissionDenied("update denied"),
+    )
+    err_response = err_client.get("/api/auth/me", headers=AUTH_HEADERS)
+
+    assert err_response.status_code == 200
+    assert err_response.json()["profile"] == {"created_at": "2026-11-12T00:00:00Z", "credits": 15}
+    assert err_db.user_doc.update_calls == [(({"display_name": "Learner"},), {})]
 
 
 def test_me_without_profile_returns_503_and_never_creates(
@@ -87,7 +114,9 @@ def test_register_creates_missing_profile(
 
     assert response.status_code == 201
     assert response.json()["uid"] == DEFAULT_UID
-    assert db.user_doc.create_calls == [{"created_at": SERVER_TIMESTAMP, "credits": 0}]
+    assert db.user_doc.create_calls == [
+        {"created_at": SERVER_TIMESTAMP, "credits": 0, "display_name": "Learner"}
+    ]
     assert db.user_doc.set_calls == []
     assert db.seen_uids == [DEFAULT_UID]
 
@@ -101,7 +130,9 @@ def test_register_existing_profile_returns_409_and_is_not_overwritten(
 
     assert response.status_code == 409
     assert response.json() == {"detail": "User profile already exists"}
-    assert db.user_doc.create_calls == [{"created_at": SERVER_TIMESTAMP, "credits": 0}]
+    assert db.user_doc.create_calls == [
+        {"created_at": SERVER_TIMESTAMP, "credits": 0, "display_name": "Learner"}
+    ]
     assert db.user_doc.set_calls == []
     assert db.user_doc.update_calls == []
 

@@ -125,3 +125,12 @@ def test_spin_settles_jackpot_and_losing_spins() -> None:
     assert loss.net_profit == -20
     assert loss.new_balance == 5470
     assert db.state["credits"] == 5470
+    assert db.state["doc_data"]["stats"]["games"]["slots"] == {
+        "rounds_played": 2,
+        "games_won": 1,
+        "total_wagered": 30,
+        "total_payout": 5000,
+        "net_credits": 4970,
+        "biggest_bet": 20,
+        "biggest_win": 5000,
+    }

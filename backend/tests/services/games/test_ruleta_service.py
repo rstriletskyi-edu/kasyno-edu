@@ -102,3 +102,31 @@ def test_spin_calculates_payout_and_settles_balance() -> None:
     assert result.new_balance == 830
     assert db.state["credits"] == 830
     assert [b.won for b in result.bets] == [True, False]
+    assert db.state["doc_data"]["stats"]["games"]["ruleta"] == {
+        "rounds_played": 1,
+        "games_won": 1,
+        "total_wagered": 30,
+        "total_payout": 360,
+        "net_credits": 330,
+        "biggest_bet": 30,
+        "biggest_win": 330,
+    }
+
+    # Losing spin updates rounds_played, wager, and net_credits without touching biggest_win.
+    loss_payload = RuletaSpinRequest(
+        bets=[
+            RuletaBetRequest(bet_type=BetType.RED, amount=25),
+            RuletaBetRequest(bet_type=BetType.EVEN, amount=15),
+        ]
+    )
+    loss = asyncio.run(service.spin(make_user(), loss_payload))
+    assert loss.net_profit == -40
+    assert db.state["doc_data"]["stats"]["games"]["ruleta"] == {
+        "rounds_played": 2,
+        "games_won": 1,
+        "total_wagered": 70,
+        "total_payout": 360,
+        "net_credits": 290,
+        "biggest_bet": 40,
+        "biggest_win": 330,
+    }
