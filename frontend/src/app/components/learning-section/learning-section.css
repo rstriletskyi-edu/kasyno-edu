@@ -8,6 +8,7 @@
   flex-direction: column;
   justify-content: flex-start;
   gap: 16px;
+  position: relative;
   box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.25);
   transition:
     transform 0.3s ease,
@@ -56,25 +57,37 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 100%;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
   margin-top: 16px;
 }
 
-.start-button {
-  background-color: #3b82f6;
-  color: white;
+.start-button,
+.browse-button,
+.leaderboard-button {
+  color: #ffffff;
   border: none;
   width: 80%;
-  height: 10%;
-  padding: 10px 20px;
+  min-height: 48px;
+  height: auto;
+  padding: 12px 20px;
   border-radius: 8px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: inherit;
   font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
   transition:
     background-color 0.3s ease,
     transform 0.2s ease;
+}
+
+.start-button {
+  background-color: #3b82f6;
 }
 
 .start-button:hover:not(:disabled) {
@@ -90,17 +103,6 @@
 
 .browse-button {
   background-color: #f59e0b;
-  color: white;
-  border: none;
-  width: 80%;
-  height: 10%;
-  padding: 10px 20px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 1rem;
-  transition:
-    background-color 0.3s ease,
-    transform 0.2s ease;
 }
 
 .browse-button:hover {
@@ -110,22 +112,20 @@
 
 .leaderboard-button {
   background-color: #10b981;
-  color: white;
-  border: none;
-  width: 80%;
-  height: 10%;
-  padding: 10px 20px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 1rem;
-  transition:
-    background-color 0.3s ease,
-    transform 0.2s ease;
 }
 
 .leaderboard-button:hover {
   background-color: #059669;
   transform: translateY(-2px);
+}
+
+@media (max-width: 560px) {
+  .start-button,
+  .browse-button,
+  .leaderboard-button,
+  .session-error-banner {
+    width: 100%;
+  }
 }
 
 .session-error-banner {

@@ -181,4 +181,24 @@ describe('LearningSection', () => {
     expect(component.displayCardVisible()).toBe(false);
     expect(sessionStorageService.getItem(FLASHCARD_STATE_STORAGE_KEY)).toBeNull();
   });
+
+  it('should keep learning-section header visible above display-cards while replacing menu buttons', () => {
+    expect(fixture.nativeElement.querySelector('.card-header h2')?.textContent).toContain(
+      'Strefa Nauki',
+    );
+    expect(fixture.nativeElement.querySelector('.start-button')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.leaderboard-button')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.browse-button')).toBeTruthy();
+
+    component.goToDisplayCards();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.card-header h2')?.textContent).toContain(
+      'Strefa Nauki',
+    );
+    expect(fixture.nativeElement.querySelector('display-cards')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.start-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.leaderboard-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.browse-button')).toBeNull();
+  });
 });
