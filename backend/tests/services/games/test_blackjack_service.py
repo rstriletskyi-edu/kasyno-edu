@@ -295,3 +295,73 @@ def test_session_ownership_ttl_active_limit_and_concurrent_stand_lock() -> None:
     clock.advance(1801)
     with pytest.raises(BlackjackGameNotFoundError):
         asyncio.run(service.get_game(owner, g2.game_id))
+
+
+def test_exit_game_forfeits_without_refund_releases_slot_and_enforces_rules() -> None:
+    clock = MutableClock(datetime(2026, 1, 1, tzinfo=timezone.utc))
+    # Deal: p1=6, d1=10, p2=5, d2=8
+    service, db, _ = _make_service(
+        credits=500,
+        cards=[c(Rank.SIX), c(Rank.TEN), c(Rank.FIVE), c(Rank.EIGHT), c(Rank.SEVEN)],
+        clock=clock,
+    )
+    owner = make_user("owner")
+    other = make_user("other")
+
+    game = asyncio.run(service.start(owner, BlackjackStartRequest(bet_amount=50)))
+    assert db.state["credits"] == 450
+
+    with pytest.raises(BlackjackActiveGameExistsError):
+        asyncio.run(service.start(owner, BlackjackStartRequest(bet_amount=20)))
+
+    with pytest.raises(BlackjackGameNotFoundError):
+        asyncio.run(service.exit_game(other, game.game_id))
+
+    exited = asyncio.run(service.exit_game(owner, game.game_id))
+    assert exited.status == BlackjackStatus.FINISHED
+    assert exited.outcome == BlackjackOutcome.FORFEITED
+    assert exited.bet_amount == 50
+    assert exited.payout == 0
+    assert exited.net_profit == -50
+    assert exited.new_balance == 450
+    assert exited.available_actions == []
+    assert exited.dealer_hidden_cards == 0
+    assert len(exited.dealer_cards) == 2
+    assert db.state["credits"] == 450
+    assert [doc["Reason"] for _id, doc in db.state["transactions"]] == [
+        BlackjackService.BET_REASON,
+    ]
+
+    with pytest.raises(BlackjackInvalidActionError):
+        asyncio.run(service.exit_game(owner, game.game_id))
+    with pytest.raises(BlackjackInvalidActionError):
+        asyncio.run(service.hit(owner, game.game_id))
+    with pytest.raises(BlackjackInvalidActionError):
+        asyncio.run(service.stand(owner, game.game_id))
+
+    # Active slot is immediately released after exit_game.
+    next_game = asyncio.run(service.start(owner, BlackjackStartRequest(bet_amount=20)))
+    assert next_game.status == BlackjackStatus.IN_PROGRESS
+    assert db.state["credits"] == 430
+
+    # Concurrent exit_game calls are serialized by round_state.lock.
+    async def race_exit() -> list[object]:
+        return await asyncio.gather(
+            service.exit_game(owner, next_game.game_id),
+            service.exit_game(owner, next_game.game_id),
+            return_exceptions=True,
+        )
+
+    outcomes = asyncio.run(race_exit())
+    successes = [item for item in outcomes if not isinstance(item, Exception)]
+    conflicts = [item for item in outcomes if isinstance(item, BlackjackInvalidActionError)]
+    assert len(successes) == 1
+    assert len(conflicts) == 1
+
+    # Expired or unknown rounds raise BlackjackGameNotFoundError.
+    expiring = asyncio.run(service.start(owner, BlackjackStartRequest(bet_amount=10)))
+    clock.advance(1801)
+    with pytest.raises(BlackjackGameNotFoundError):
+        asyncio.run(service.exit_game(owner, expiring.game_id))
+    with pytest.raises(BlackjackGameNotFoundError):
+        asyncio.run(service.exit_game(owner, "does-not-exist"))
