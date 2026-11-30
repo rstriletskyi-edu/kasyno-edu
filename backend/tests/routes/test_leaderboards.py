@@ -15,6 +15,7 @@ from src.models.leaderboard import (
 from src.services.leaderboard_service import LeaderboardService
 from src.utils.exceptions import LeaderboardUnavailableError
 from tests.fakes.auth import AUTH_HEADERS, DEFAULT_UID, INVALID_AUTH_HEADERS
+from tests.fakes.firestore import FakeFirestoreDB
 from tests.fakes.leaderboard import FakeLeaderboardDB, make_user_doc
 
 UPDATED_AT = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
@@ -327,3 +328,44 @@ def test_end_to_end_questions_ranking_and_cache_across_requests(
     }
     assert second.json()["entries"][0]["display_name"] == "Learner"
     assert db.stream_calls == 1
+
+
+# --- Live updates wired through the app ---
+
+
+def test_new_registration_appears_in_the_leaderboard_without_a_firestore_reread(
+    make_client: Callable[..., TestClient],
+    verify_token: Mock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    users_db = FakeFirestoreDB(exists=False)
+    monkeypatch.setattr("src.dependencies.get_firestore", lambda: users_db)
+    leaderboard_db = FakeLeaderboardDB(
+        {
+            "u-1": make_user_doc(credits=900, name="Bartek"),
+            "u-2": make_user_doc(credits=700, name="Anna"),
+        }
+    )
+    service = LeaderboardService(db_factory=lambda: leaderboard_db, ttl_seconds=3600)
+    client = make_client(state_overrides={"leaderboard_service": service})
+
+    before = client.get("/api/leaderboards/credits", headers=AUTH_HEADERS).json()
+    registered = client.post("/api/auth/register", headers=AUTH_HEADERS)
+    after = client.get("/api/leaderboards/credits", headers=AUTH_HEADERS).json()
+
+    assert before["current_user"] is None
+    assert registered.status_code == 201
+    assert after["current_user"] == {
+        "rank": 3,
+        "display_name": "Learner",
+        "value": 0,
+        "total_players": 3,
+    }
+    assert leaderboard_db.stream_calls == 1
+
+
+def test_app_passes_the_leaderboard_to_the_evaluation_service(client: TestClient) -> None:
+    # EvaluationService builds its own UserService for flashcard rewards; without this
+    # wiring the Questions leaderboard would only change on the hourly full refresh.
+    state = client.app.state
+    assert state.evaluation_service._leaderboard is state.leaderboard_service

@@ -1,6 +1,8 @@
 import asyncio
+import bisect
 import logging
 import math
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -25,7 +27,7 @@ DEFAULT_DISPLAY_NAME = "Gracz"
 USER_FIELDS = ["credits", "display_name", "stats.flashcards.correct"]
 
 
-@dataclass(frozen=True)
+@dataclass
 class _Player:
     uid: str
     display_name: str
@@ -34,17 +36,11 @@ class _Player:
 
 
 @dataclass(frozen=True)
-class _Ranking:
-    players: list[_Player]
-    values: list[int]
-    rank_by_uid: dict[str, int]
-
-
-@dataclass(frozen=True)
-class _Snapshot:
-    rankings: dict[LeaderboardCategory, _Ranking]
-    built_at: float
-    updated_at: datetime
+class _PlayerUpdate:
+    uid: str
+    credits: int | None
+    correct: int | None
+    display_name: str | None
 
 
 _RANKING_VALUES: dict[LeaderboardCategory, Callable[[_Player], int]] = {
@@ -80,22 +76,71 @@ def _parse_player(uid: str, data: dict[str, object]) -> _Player:
     )
 
 
-def _build_ranking(players: list[_Player], value_of: Callable[[_Player], int]) -> _Ranking:
-    # Highest value first; ties are broken by uid so the order never depends on Firestore.
-    ordered = sorted(players, key=lambda player: (-value_of(player), player.uid))
-    return _Ranking(
-        players=ordered,
-        values=[value_of(player) for player in ordered],
-        rank_by_uid={player.uid: rank for rank, player in enumerate(ordered, start=1)},
-    )
+class _Ranking:
+    """Players of one category kept sorted by (-value, uid): highest first, ties by uid."""
+
+    def __init__(self, value_of: Callable[[_Player], int], players: list[_Player]) -> None:
+        self._value_of = value_of
+        self._keys = sorted(self._key(player) for player in players)
+
+    def _key(self, player: _Player) -> tuple[int, str]:
+        return (-self._value_of(player), player.uid)
+
+    def __len__(self) -> int:
+        return len(self._keys)
+
+    def add(self, player: _Player) -> None:
+        bisect.insort(self._keys, self._key(player))
+
+    def remove(self, player: _Player) -> None:
+        index = bisect.bisect_left(self._keys, self._key(player))
+        del self._keys[index]
+
+    def rank_of(self, player: _Player) -> int:
+        return bisect.bisect_left(self._keys, self._key(player)) + 1
+
+    def top(self, limit: int) -> list[tuple[int, str]]:
+        return [(-negated_value, uid) for negated_value, uid in self._keys[:limit]]
+
+
+class _Snapshot:
+    def __init__(self, players: list[_Player], built_at: float, updated_at: datetime) -> None:
+        self.players = {player.uid: player for player in players}
+        self.rankings = {
+            category: _Ranking(value_of, players) for category, value_of in _RANKING_VALUES.items()
+        }
+        self.built_at = built_at
+        self.updated_at = updated_at
+
+    def apply(self, update: _PlayerUpdate) -> None:
+        player = self.players.get(update.uid)
+        if player is None:
+            player = _Player(update.uid, DEFAULT_DISPLAY_NAME, 0, 0)
+            self.players[update.uid] = player
+        else:
+            for ranking in self.rankings.values():
+                ranking.remove(player)
+
+        if update.credits is not None:
+            player.credits = update.credits
+        if update.correct is not None:
+            player.correct = update.correct
+        if update.display_name is not None:
+            player.display_name = update.display_name
+
+        for ranking in self.rankings.values():
+            ranking.add(player)
 
 
 class LeaderboardService:
-    """Credits and Questions leaderboards from one cached Firestore snapshot.
+    """Credits and Questions leaderboards kept in process memory (app.state, single worker).
 
-    The snapshot lives in process memory (app.state, single Uvicorn worker) and is rebuilt
-    lazily on the first request after the TTL expires. An asyncio.Lock makes concurrent
-    requests share one refresh. If a refresh fails, the previous snapshot is served.
+    - UserService calls update_player() after every committed write, so rankings change live.
+    - The first request reads all users from Firestore; after ttl_seconds the next request
+      reads them again as a safety net (e.g. for edits made in the Firebase console).
+    - An asyncio.Lock makes concurrent requests share one Firestore read; a threading.Lock
+      protects the snapshot, because UserService runs in FastAPI's thread pool.
+    - If a full read fails, the previous snapshot is served.
     """
 
     def __init__(
@@ -110,8 +155,35 @@ class LeaderboardService:
         self._ttl_seconds = ttl_seconds
         self._clock = clock
         self._now = now
-        self._lock = asyncio.Lock()
+        self._refresh_lock = asyncio.Lock()
+        self._state_lock = threading.Lock()
         self._snapshot: _Snapshot | None = None
+        # Updates that arrive while Firestore is being read; replayed onto the new snapshot.
+        self._pending_updates: list[_PlayerUpdate] | None = None
+
+    def update_player(
+        self,
+        uid: str,
+        *,
+        credits: float | None = None,
+        correct: int | None = None,
+        display_name: str | None = None,
+    ) -> None:
+        """Apply a committed change for one player. Values are absolute, not deltas."""
+        if credits is None and correct is None and display_name is None:
+            return
+        update = _PlayerUpdate(
+            uid=uid,
+            credits=None if credits is None else _to_count(credits),
+            correct=None if correct is None else _to_count(correct),
+            display_name=None if display_name is None else _to_display_name(display_name),
+        )
+        with self._state_lock:
+            if self._pending_updates is not None:
+                self._pending_updates.append(update)
+            # Before the first full read there is nothing to update: that read will see the write.
+            if self._snapshot is not None:
+                self._snapshot.apply(update)
 
     async def get_leaderboard(
         self,
@@ -120,36 +192,35 @@ class LeaderboardService:
         limit: int,
     ) -> LeaderboardResponse:
         snapshot = await self._get_snapshot()
-        ranking = snapshot.rankings[category]
 
-        entries = [
-            LeaderboardEntry(
-                rank=rank,
-                display_name=player.display_name,
-                value=value,
-                is_current_user=player.uid == uid,
-            )
-            for rank, (player, value) in enumerate(
-                zip(ranking.players[:limit], ranking.values[:limit]), start=1
-            )
-        ]
+        with self._state_lock:
+            ranking = snapshot.rankings[category]
+            entries = [
+                LeaderboardEntry(
+                    rank=rank,
+                    display_name=snapshot.players[player_uid].display_name,
+                    value=value,
+                    is_current_user=player_uid == uid,
+                )
+                for rank, (value, player_uid) in enumerate(ranking.top(limit), start=1)
+            ]
 
-        current_user = None
-        rank = ranking.rank_by_uid.get(uid)
-        if rank is not None:
-            current_user = CurrentUserRank(
-                rank=rank,
-                display_name=ranking.players[rank - 1].display_name,
-                value=ranking.values[rank - 1],
-                total_players=len(ranking.players),
-            )
+            current_user = None
+            player = snapshot.players.get(uid)
+            if player is not None:
+                current_user = CurrentUserRank(
+                    rank=ranking.rank_of(player),
+                    display_name=player.display_name,
+                    value=_RANKING_VALUES[category](player),
+                    total_players=len(ranking),
+                )
 
-        return LeaderboardResponse(
-            category=category,
-            entries=entries,
-            current_user=current_user,
-            updated_at=snapshot.updated_at,
-        )
+            return LeaderboardResponse(
+                category=category,
+                entries=entries,
+                current_user=current_user,
+                updated_at=snapshot.updated_at,
+            )
 
     def _is_fresh(self, snapshot: _Snapshot | None) -> bool:
         return snapshot is not None and self._clock() - snapshot.built_at < self._ttl_seconds
@@ -159,30 +230,33 @@ class LeaderboardService:
         if self._is_fresh(snapshot):
             return snapshot  # type: ignore[return-value]
 
-        async with self._lock:
+        async with self._refresh_lock:
             # Another request may have refreshed while this one waited for the lock.
             snapshot = self._snapshot
             if self._is_fresh(snapshot):
                 return snapshot  # type: ignore[return-value]
 
+            with self._state_lock:
+                self._pending_updates = []
             try:
                 # The Firestore client is blocking; keep the event loop free.
                 players = await asyncio.to_thread(self._read_players)
             except (GoogleAPICallError, RetryError, GoogleAuthError):
+                with self._state_lock:
+                    self._pending_updates = None
                 logger.exception("Leaderboard refresh from Firestore failed")
                 if snapshot is None:
                     raise LeaderboardUnavailableError() from None
                 return snapshot
 
-            self._snapshot = _Snapshot(
-                rankings={
-                    category: _build_ranking(players, value_of)
-                    for category, value_of in _RANKING_VALUES.items()
-                },
-                built_at=self._clock(),
-                updated_at=self._now(),
-            )
-            return self._snapshot
+            fresh = _Snapshot(players, built_at=self._clock(), updated_at=self._now())
+            with self._state_lock:
+                for update in self._pending_updates or []:
+                    fresh.apply(update)
+                self._pending_updates = None
+                self._snapshot = fresh
+            logger.info("Leaderboard refreshed from Firestore: %d players", len(players))
+            return fresh
 
     def _read_players(self) -> list[_Player]:
         documents = self._db_factory().collection("users").select(USER_FIELDS).stream()

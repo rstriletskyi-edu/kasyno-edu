@@ -49,9 +49,9 @@ The player is always identified from the token. Query parameters such as `uid` a
 | Field | Meaning |
 |---|---|
 | `entries` | Top `limit` players, highest `value` first. The caller's row (if present) has `is_current_user: true`. |
-| `current_user` | The caller's rank and value in this category, also when outside `entries`. `null` when the caller is not in the snapshot yet (e.g. registered after it was built). |
+| `current_user` | The caller's rank and value in this category, also when outside `entries`. `null` when the caller has no `users/{uid}` profile in the leaderboard (e.g. a profile created outside the backend since the last full read). |
 | `current_user.total_players` | Number of ranked players (every `users/{uid}` document, including players with `0`). |
-| `updated_at` | When the snapshot was read from Firestore (UTC). Data can be up to the cache TTL old. |
+| `updated_at` | When all users were last read from Firestore (UTC). Live updates after games and flashcards do not change it. |
 
 Ranking rules:
 
@@ -72,13 +72,13 @@ Ranking rules:
 
 ---
 
-## 5. Caching (backend)
+## 5. Live updates & caching (backend)
 
-To protect Firestore read quotas, both leaderboards are built from **one** projection query over `users` (`credits`, `display_name`, `stats.flashcards.correct`) and kept in memory on `app.state` (the backend runs a single Uvicorn worker).
+Both leaderboards are kept in memory on `app.state` (the backend runs a single Uvicorn worker).
 
-- There is no background timer. Firestore is read on the first request after startup and then on the first request after the snapshot is older than `LEADERBOARD_CACHE_TTL_SECONDS` (default `300`, set in `backend/.env`).
-- Concurrent requests during a refresh wait for a single Firestore read (`asyncio.Lock`).
-- If a refresh fails while an older snapshot exists, the error is logged and the older snapshot is served; the next request retries.
-- A restart clears the cache. With more than one worker or replica, each process would keep its own snapshot.
-
-Changes in credits or flashcard results appear in the leaderboard after at most one TTL. A player's live balance stays available from `GET /api/auth/me`.
+- **Live updates.** After every successful Firestore write, `UserService` pushes the player's new values to the leaderboard: Roulette, Slots and Blackjack (bet and payout), flashcard evaluation (`credits` and `correct`), registration (new player with `0`) and the `display_name` backfill. Rankings change immediately, in both directions (a lost bet moves the player down), without reading Firestore.
+- **Safety-net full read.** All users are read with one projection query (`credits`, `display_name`, `stats.flashcards.correct`) on the first request after startup and then on the first request after `LEADERBOARD_CACHE_TTL_SECONDS` (default `3600`). There is no background timer. Each full read logs `Leaderboard refreshed from Firestore: N players`.
+- Changes made outside the backend (e.g. by hand in the Firebase console) appear after the next full read.
+- Concurrent requests during a full read wait for a single Firestore read (`asyncio.Lock`); changes that arrive during the read are replayed onto the new snapshot. A `threading.Lock` protects the snapshot, because `UserService` runs in FastAPI's thread pool.
+- If a full read fails while an older snapshot exists, the error is logged and the older snapshot is served; the next request retries.
+- A restart clears the memory. With more than one worker or replica, each process would only see its own writes live.

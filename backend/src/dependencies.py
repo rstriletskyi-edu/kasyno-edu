@@ -45,8 +45,8 @@ def get_verified_user(user: AuthenticatedUser = Depends(get_current_user)) -> Au
     return user
 
 
-def get_user_service() -> UserService:
-    return UserService(get_firestore())
+def get_user_service(request: Request) -> UserService:
+    return UserService(get_firestore(), leaderboard=request.app.state.leaderboard_service)
 
 
 def get_evaluation_service(request: Request) -> EvaluationService:

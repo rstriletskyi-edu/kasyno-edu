@@ -50,14 +50,16 @@ def create_app(rate_limit_max: int = 100, rate_limit_window: int = 60) -> FastAP
 
     app.add_exception_handler(AppError, app_error_handler)
 
-    app.state.evaluation_service = EvaluationService(
-        settings, FlashcardService(settings.questions_path)
-    )
-    app.state.blackjack_store = BlackjackSessionStore()
     # get_firestore is passed, not called: Firebase is initialized later, in lifespan.
     app.state.leaderboard_service = LeaderboardService(
         get_firestore, settings.leaderboard_cache_ttl_seconds
     )
+    app.state.evaluation_service = EvaluationService(
+        settings,
+        FlashcardService(settings.questions_path),
+        leaderboard=app.state.leaderboard_service,
+    )
+    app.state.blackjack_store = BlackjackSessionStore()
     app.include_router(health.router, prefix=settings.api_prefix)
     app.include_router(auth.router, prefix=settings.api_prefix)
     app.include_router(flashcards.router, prefix=settings.api_prefix)

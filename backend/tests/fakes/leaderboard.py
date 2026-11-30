@@ -111,6 +111,31 @@ class FakeLeaderboardDB:
         return FakeLeaderboardQuery(self)
 
 
+class RecordingLeaderboard:
+    """Stands in for LeaderboardService inside UserService; records live updates.
+
+    Each call is stored as (uid, {field: value}) with unset (None) fields dropped, so tests
+    do not depend on whether UserService passes unchanged fields explicitly as None.
+    """
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.updates: list[tuple[str, dict[str, object]]] = []
+
+    def update_player(
+        self,
+        uid: str,
+        *,
+        credits: object = None,
+        correct: object = None,
+        display_name: object = None,
+    ) -> None:
+        values = {"credits": credits, "correct": correct, "display_name": display_name}
+        self.updates.append((uid, {key: value for key, value in values.items() if value is not None}))
+        if self.error is not None:
+            raise self.error
+
+
 class FakeClock:
     """Controllable clock: call it for a monotonic float, use utcnow() for a wall-clock datetime."""
 
