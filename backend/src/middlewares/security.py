@@ -1,4 +1,5 @@
 import time
+from collections import defaultdict
 from collections.abc import Callable
 
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -25,22 +26,7 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self.max_requests = max_requests
         self.window_seconds = window_seconds
-        self.requests: dict[str, list[float]] = {}
-        self._last_purge = 0.0
-
-    def _purge_stale(self, now: float) -> None:
-        """Drop IPs with no request inside the window, at most once per window.
-
-        Keys of clients that never come back (e.g. one-off or spoofed IPs) would otherwise
-        stay in memory forever, because they are never looked up again.
-        """
-        if now - self._last_purge < self.window_seconds:
-            return
-        self._last_purge = now
-        cutoff = now - self.window_seconds
-        stale = [ip for ip, stamps in self.requests.items() if not stamps or stamps[-1] <= cutoff]
-        for ip in stale:
-            del self.requests[ip]
+        self.requests: dict[str, list[float]] = defaultdict(list)
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         # Exempt CORS preflight and health checks
@@ -50,18 +36,16 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
         client_ip = request.client.host if request.client else "unknown"
         now = time.time()
 
-        self._purge_stale(now)
         cutoff = now - self.window_seconds
-        timestamps = [ts for ts in self.requests.get(client_ip, ()) if ts > cutoff]
+        timestamps = [ts for ts in self.requests[client_ip] if ts > cutoff]
+        self.requests[client_ip] = timestamps
 
         if len(timestamps) >= self.max_requests:
-            self.requests[client_ip] = timestamps
             return JSONResponse(
                 status_code=429,
                 content={"detail": "Too many requests. Please try again later."},
                 headers={"Retry-After": str(self.window_seconds)},
             )
 
-        timestamps.append(now)
-        self.requests[client_ip] = timestamps
+        self.requests[client_ip].append(now)
         return await call_next(request)

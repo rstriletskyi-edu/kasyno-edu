@@ -1,7 +1,4 @@
 locals {
-  # Official Cloudflare IPv4 ranges: https://www.cloudflare.com/ips-v4
-  # Cloudflare changes this list rarely; refresh it (and re-apply) when it does.
-  # IPv6 ranges are not needed: the VCN is IPv4-only and Cloudflare reaches the origin over IPv4.
   cloudflare_ipv4 = [
     "173.245.48.0/20",
     "103.21.244.0/22",
@@ -64,8 +61,7 @@ resource "oci_core_security_list" "dev" {
     }
   }
 
-  # HTTP/HTTPS only from Cloudflare, so the origin cannot be reached directly
-  # (bypassing Cloudflare's proxy, WAF and rate limiting).
+ 
   dynamic "ingress_security_rules" {
     for_each = setproduct(local.cloudflare_ipv4, local.web_ports)
     content {
