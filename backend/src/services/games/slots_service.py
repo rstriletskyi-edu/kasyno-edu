@@ -11,6 +11,7 @@ from src.models.slots import (
     SlotsSpinResponse,
     SlotsSymbolResponse,
 )
+from src.models.user import GameType
 from src.services.games.slots_rules import (
     SlotMachineConfig,
     calculate_theoretical_rtp,
@@ -124,6 +125,7 @@ class SlotsService:
             payout,
             self.BET_REASON,
             self.WIN_REASON,
+            game=GameType.SLOTS,
         )
 
         return SlotsSpinResponse(

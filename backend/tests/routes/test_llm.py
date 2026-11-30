@@ -562,6 +562,14 @@ def test_evaluate_credits_user_balance_and_logs_transaction(
     assert graded.json()["credits_received"] == 8
     assert db.seen_uids == [DEFAULT_UID]
     assert db.state["credits"] == 508.0
+    assert db.state["doc_data"]["stats"]["flashcards"] == {
+        "answered": 1,
+        "correct": 0,
+        "partial": 1,
+        "incorrect": 0,
+        "total_score_sum": 85,
+        "credits_earned": 8,
+    }
     assert db.state["transactions"] == [
         (
             "tx-1",
@@ -594,7 +602,15 @@ def test_evaluate_zero_credits_skips_crediting_user(
     assert empty_response.json()["credits_received"] == 0
     assert empty_db.state["credits"] == 500
     assert empty_db.state["transactions"] == []
-    assert empty_db.seen_uids == []
+    assert empty_db.seen_uids == [DEFAULT_UID]
+    assert empty_db.state["doc_data"]["stats"]["flashcards"] == {
+        "answered": 1,
+        "correct": 0,
+        "partial": 0,
+        "incorrect": 1,
+        "total_score_sum": 0,
+        "credits_earned": 0,
+    }
 
     low_db = make_firestore_db(credits=500)
     low_model = FakeModel(
@@ -619,7 +635,15 @@ def test_evaluate_zero_credits_skips_crediting_user(
     assert low_response.json()["credits_received"] == 0
     assert low_db.state["credits"] == 500
     assert low_db.state["transactions"] == []
-    assert low_db.seen_uids == []
+    assert low_db.seen_uids == [DEFAULT_UID]
+    assert low_db.state["doc_data"]["stats"]["flashcards"] == {
+        "answered": 1,
+        "correct": 0,
+        "partial": 0,
+        "incorrect": 1,
+        "total_score_sum": 9,
+        "credits_earned": 0,
+    }
 
 
 def test_evaluate_missing_profile_or_firestore_error_returns_503(

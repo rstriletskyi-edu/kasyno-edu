@@ -89,6 +89,15 @@ def test_natural_player_blackjack_resolves_atomically_at_3_to_2() -> None:
     assert res.available_actions == []
     assert db.state["credits"] == 530
     assert [doc["value"] for _id, doc in db.state["transactions"]] == [-20.0, 50.0]
+    assert db.state["doc_data"]["stats"]["games"]["blackjack"] == {
+        "rounds_played": 1,
+        "games_won": 1,
+        "total_wagered": 20,
+        "total_payout": 50,
+        "net_credits": 30,
+        "biggest_bet": 20,
+        "biggest_win": 30,
+    }
 
 
 def test_dealer_blackjack_and_mutual_blackjack_push() -> None:
@@ -103,6 +112,15 @@ def test_dealer_blackjack_and_mutual_blackjack_push() -> None:
     assert loss.payout == 0
     assert loss.new_balance == 470
     assert db_loss.state["credits"] == 470
+    assert db_loss.state["doc_data"]["stats"]["games"]["blackjack"] == {
+        "rounds_played": 1,
+        "games_won": 0,
+        "total_wagered": 30,
+        "total_payout": 0,
+        "net_credits": -30,
+        "biggest_bet": 30,
+        "biggest_win": 0,
+    }
 
     # Mutual BJ push: p1=A, d1=A, p2=K, d2=Q
     svc_push, db_push, _ = _make_service(
@@ -120,6 +138,15 @@ def test_dealer_blackjack_and_mutual_blackjack_push() -> None:
         BlackjackService.BET_REASON,
         BlackjackService.PUSH_REASON,
     ]
+    assert db_push.state["doc_data"]["stats"]["games"]["blackjack"] == {
+        "rounds_played": 1,
+        "games_won": 0,
+        "total_wagered": 30,
+        "total_payout": 30,
+        "net_credits": 0,
+        "biggest_bet": 30,
+        "biggest_win": 0,
+    }
 
 
 def test_in_progress_hides_dealer_hole_card_and_allows_hit_stand_double() -> None:
@@ -144,6 +171,8 @@ def test_in_progress_hides_dealer_hole_card_and_allows_hit_stand_double() -> Non
     ]
     assert started.new_balance == 450
     assert db.state["credits"] == 450
+    # In-progress round must not record finished game stats yet.
+    assert "stats" not in db.state["doc_data"]
 
     # Hit draws 7 -> player=18, double is no longer available.
     after_hit = asyncio.run(service.hit(user, started.game_id))
@@ -164,6 +193,15 @@ def test_in_progress_hides_dealer_hole_card_and_allows_hit_stand_double() -> Non
     assert after_stand.dealer_value == 19
     assert after_stand.payout == 0
     assert after_stand.new_balance == 450
+    assert db.state["doc_data"]["stats"]["games"]["blackjack"] == {
+        "rounds_played": 1,
+        "games_won": 0,
+        "total_wagered": 50,
+        "total_payout": 0,
+        "net_credits": -50,
+        "biggest_bet": 50,
+        "biggest_win": 0,
+    }
 
 
 def test_hit_to_21_auto_stands_and_bust_finishes_immediately() -> None:
@@ -196,6 +234,15 @@ def test_hit_to_21_auto_stands_and_bust_finishes_immediately() -> None:
     assert r2.new_balance == 460
     assert len(r2.dealer_cards) == 2
     assert db_bust.state["credits"] == 460
+    assert db_bust.state["doc_data"]["stats"]["games"]["blackjack"] == {
+        "rounds_played": 1,
+        "games_won": 0,
+        "total_wagered": 40,
+        "total_payout": 0,
+        "net_credits": -40,
+        "biggest_bet": 40,
+        "biggest_win": 0,
+    }
 
 
 def test_double_down_win_bust_and_insufficient_credits_keeps_round_alive() -> None:
@@ -227,6 +274,35 @@ def test_double_down_win_bust_and_insufficient_credits_keeps_round_alive() -> No
         BlackjackService.DOUBLE_REASON,
         BlackjackService.WIN_REASON,
     ]
+    assert db_win.state["doc_data"]["stats"]["games"]["blackjack"] == {
+        "rounds_played": 1,
+        "games_won": 1,
+        "total_wagered": 100,
+        "total_payout": 200,
+        "net_credits": 100,
+        "biggest_bet": 100,
+        "biggest_win": 100,
+    }
+
+    # Double bust: p1=10, d1=9, p2=6, d2=8, double=9 -> bust (25) with doubled bet=100
+    svc_double_bust, db_double_bust, _ = _make_service(
+        credits=500,
+        cards=[c(Rank.TEN), c(Rank.NINE), c(Rank.SIX), c(Rank.EIGHT), c(Rank.NINE)],
+    )
+    g_db = asyncio.run(svc_double_bust.start(user, BlackjackStartRequest(bet_amount=50)))
+    r_db = asyncio.run(svc_double_bust.double_down(user, g_db.game_id))
+    assert r_db.status == BlackjackStatus.FINISHED
+    assert r_db.outcome == BlackjackOutcome.PLAYER_BUST
+    assert r_db.bet_amount == 100
+    assert db_double_bust.state["doc_data"]["stats"]["games"]["blackjack"] == {
+        "rounds_played": 1,
+        "games_won": 0,
+        "total_wagered": 100,
+        "total_payout": 0,
+        "net_credits": -100,
+        "biggest_bet": 100,
+        "biggest_win": 0,
+    }
 
     # Insufficient credits for double leaves game IN_PROGRESS so player can still stand!
     svc_short, db_short, _ = _make_service(
@@ -331,6 +407,15 @@ def test_exit_game_forfeits_without_refund_releases_slot_and_enforces_rules() ->
     assert [doc["Reason"] for _id, doc in db.state["transactions"]] == [
         BlackjackService.BET_REASON,
     ]
+    assert db.state["doc_data"]["stats"]["games"]["blackjack"] == {
+        "rounds_played": 1,
+        "games_won": 0,
+        "total_wagered": 50,
+        "total_payout": 0,
+        "net_credits": -50,
+        "biggest_bet": 50,
+        "biggest_win": 0,
+    }
 
     with pytest.raises(BlackjackInvalidActionError):
         asyncio.run(service.exit_game(owner, game.game_id))

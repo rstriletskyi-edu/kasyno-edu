@@ -1,4 +1,5 @@
 from collections.abc import Callable
+import copy
 from datetime import datetime, timezone
 from unittest.mock import Mock
 
@@ -6,6 +7,24 @@ from google.api_core.exceptions import AlreadyExists
 from google.cloud.firestore import SERVER_TIMESTAMP
 
 DEFAULT_CREATED_AT = datetime(2026, 11, 12, tzinfo=timezone.utc)
+
+
+def _apply_firestore_updates(state: dict[str, object], fields: dict[str, object]) -> None:
+    doc_data = state["doc_data"]
+    assert isinstance(doc_data, dict)
+    for key, value in fields.items():
+        if key == "credits":
+            state["credits"] = value
+            continue
+        parts = key.split(".")
+        target: dict[str, object] = doc_data
+        for part in parts[:-1]:
+            existing = target.get(part)
+            if not isinstance(existing, dict):
+                existing = {}
+                target[part] = existing
+            target = existing
+        target[parts[-1]] = copy.deepcopy(value)
 
 
 class FakeTransactionRef:
@@ -64,7 +83,7 @@ class FakeTransaction:
                 self._on_retry(self.attempts, self._state)
             raise err
         for _ref, fields in self.updates:
-            self._state["credits"] = fields["credits"]
+            _apply_firestore_updates(self._state, fields)
         for ref, data in self.creates:
             self._state["transactions"].append((ref.id, data))
         self.committed = True
@@ -107,7 +126,7 @@ class FakeUserDocument:
             raise error
         snapshot = Mock(exists=self._state["exists"])
         if self._state["exists"]:
-            data = dict(self._state["doc_data"])
+            data = copy.deepcopy(self._state["doc_data"])
             if "credits" in self._state:
                 data["credits"] = self._state["credits"]
             snapshot.to_dict.return_value = data
@@ -123,7 +142,7 @@ class FakeUserDocument:
         if self._state["exists"]:
             raise AlreadyExists("Profile already exists")
         self._state["exists"] = True
-        doc_data = dict(self._state["doc_data"])
+        doc_data = copy.deepcopy(self._state["doc_data"])
         created_at = data.get("created_at")
         if created_at is SERVER_TIMESTAMP:
             doc_data["created_at"] = DEFAULT_CREATED_AT
@@ -131,7 +150,7 @@ class FakeUserDocument:
             doc_data["created_at"] = created_at
         for key, value in data.items():
             if key not in {"created_at", "credits"}:
-                doc_data[key] = value
+                doc_data[key] = copy.deepcopy(value)
         self._state["doc_data"] = doc_data
         if "credits" in data:
             self._state["credits"] = data["credits"]
@@ -141,6 +160,11 @@ class FakeUserDocument:
 
     def update(self, *args: object, **kwargs: object) -> None:
         self.update_calls.append((args, kwargs))
+        error = self._state.get("update_error")
+        if error is not None:
+            raise error
+        if args and isinstance(args[0], dict):
+            _apply_firestore_updates(self._state, args[0])
 
     def collection(self, name: str) -> FakeTransactionsCollection:
         assert name == "transactions"
@@ -159,12 +183,13 @@ class FakeFirestoreDB:
         on_retry: Callable[[int, dict[str, object]], None] | None = None,
         get_error: Exception | None = None,
         create_error: Exception | None = None,
+        update_error: Exception | None = None,
     ) -> None:
         doc_data: dict[str, object] = {}
         if exists and created_at is not None:
             doc_data["created_at"] = created_at
         if extra_fields:
-            doc_data.update(extra_fields)
+            doc_data.update(copy.deepcopy(extra_fields))
 
         self.state: dict[str, object] = {
             "exists": exists,
@@ -174,6 +199,7 @@ class FakeFirestoreDB:
             "next_tx_id": 1,
             "get_error": get_error,
             "create_error": create_error,
+            "update_error": update_error,
         }
         if include_credits_field:
             self.state["credits"] = credits

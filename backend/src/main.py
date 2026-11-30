@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 
 from src.configs.settings import get_settings
 from src.middlewares.security import RateLimiterMiddleware, SecurityHeadersMiddleware
-from src.routes import auth, blackjack, flashcards, health, llm, ruleta, slots
+from src.routes import auth, blackjack, flashcards, health, llm, ruleta, slots, users
 from src.services.flashcard_service import FlashcardService
 from src.services.games.blackjack_service import BlackjackSessionStore
 from src.services.llm.evaluation_service import EvaluationService
@@ -60,6 +60,7 @@ def create_app(rate_limit_max: int = 100, rate_limit_window: int = 60) -> FastAP
     app.include_router(ruleta.router, prefix=settings.api_prefix)
     app.include_router(slots.router, prefix=settings.api_prefix)
     app.include_router(blackjack.router, prefix=settings.api_prefix)
+    app.include_router(users.router, prefix=settings.api_prefix)
 
     return app
 
