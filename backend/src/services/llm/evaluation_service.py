@@ -10,7 +10,13 @@ from langchain_core.language_models import BaseChatModel
 
 from src.configs.settings import Settings
 from src.models.auth import AuthenticatedUser
-from src.models.evaluation import EvaluationRequest, EvaluationResult, LlmGrade, LlmSessionCreateRequest
+from src.models.evaluation import (
+    EvaluationRequest,
+    EvaluationResult,
+    LlmGrade,
+    LlmSessionCreateRequest,
+    Verdict,
+)
 from src.models.flashcard import FlashcardResponse
 from src.services.firebase_service import get_firestore
 from src.services.flashcard_service import FlashcardService
@@ -133,8 +139,13 @@ class EvaluationService:
             grade = LlmGrade.model_validate(grade)
 
         credits_received = self.__credits_calculator(grade.score)
-        if credits_received > 0:
-            await asyncio.to_thread(self._award_credits, user, credits_received)
+        await asyncio.to_thread(
+            self._record_evaluation,
+            user,
+            grade.verdict,
+            grade.score,
+            credits_received,
+        )
 
         return EvaluationResult(
             score=grade.score,
@@ -143,9 +154,21 @@ class EvaluationService:
             explanation=grade.explanation,
         )
 
-    def _award_credits(self, user: AuthenticatedUser, credits: int) -> None:
+    def _record_evaluation(
+        self,
+        user: AuthenticatedUser,
+        verdict: Verdict,
+        score: int,
+        credits: int,
+    ) -> None:
         user_service = self._user_service or UserService(get_firestore())
-        user_service.add_credits(user, credits, self.CREDITS_REASON)
+        user_service.record_flashcard_evaluation(
+            user,
+            verdict=verdict,
+            score=score,
+            credits_received=credits,
+            reason=self.CREDITS_REASON,
+        )
 
     async def _load_flashcard(self, flashcard_id: str) -> FlashcardResponse:
         try:

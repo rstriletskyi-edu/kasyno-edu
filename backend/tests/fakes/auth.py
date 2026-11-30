@@ -25,9 +25,11 @@ def make_user(
     email_verified: bool = True,
     display_name: str | None = "Learner",
 ) -> AuthenticatedUser:
-    return AuthenticatedUser(
-        uid=uid,
-        email=email,
-        email_verified=email_verified,
-        display_name=display_name,
+    return AuthenticatedUser.model_validate(
+        {
+            "uid": uid,
+            "email": email,
+            "email_verified": email_verified,
+            "name": display_name,
+        }
     )

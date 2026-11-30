@@ -14,6 +14,7 @@ from src.models.blackjack import (
     BlackjackStatus,
     CardResponse,
 )
+from src.models.user import GameType
 from src.services.games.blackjack_rules import (
     Card,
     calculate_payout,
@@ -168,6 +169,16 @@ class BlackjackService:
                 user,
                 payout,
                 self._payout_reason(outcome),
+                game=GameType.BLACKJACK,
+                bet=round_state.bet_amount,
+            )
+        else:
+            await asyncio.to_thread(
+                self._user_service.record_game_result,
+                user,
+                game=GameType.BLACKJACK,
+                bet=round_state.bet_amount,
+                payout=0,
             )
         round_state.status = BlackjackStatus.FINISHED
         round_state.outcome = outcome
@@ -212,6 +223,7 @@ class BlackjackService:
                 payout,
                 self.BET_REASON,
                 self._payout_reason(outcome),
+                game=GameType.BLACKJACK,
             )
             round_state = _BlackjackRound(
                 game_id=game_id,
@@ -279,6 +291,13 @@ class BlackjackService:
                 round_state.status = BlackjackStatus.FINISHED
                 round_state.outcome = BlackjackOutcome.PLAYER_BUST
                 round_state.payout = 0
+                await asyncio.to_thread(
+                    self._user_service.record_game_result,
+                    user,
+                    game=GameType.BLACKJACK,
+                    bet=round_state.bet_amount,
+                    payout=0,
+                )
             elif player_eval.value == 21:
                 await self._finish_dealer_turn(user, round_state)
 
@@ -330,6 +349,13 @@ class BlackjackService:
                 round_state.status = BlackjackStatus.FINISHED
                 round_state.outcome = BlackjackOutcome.PLAYER_BUST
                 round_state.payout = 0
+                await asyncio.to_thread(
+                    self._user_service.record_game_result,
+                    user,
+                    game=GameType.BLACKJACK,
+                    bet=round_state.bet_amount,
+                    payout=0,
+                )
             else:
                 await self._finish_dealer_turn(user, round_state)
 
@@ -346,6 +372,13 @@ class BlackjackService:
             if round_state.status != BlackjackStatus.IN_PROGRESS:
                 raise BlackjackInvalidActionError("Blackjack game is already finished")
 
+            await asyncio.to_thread(
+                self._user_service.record_game_result,
+                user,
+                game=GameType.BLACKJACK,
+                bet=round_state.bet_amount,
+                payout=0,
+            )
             round_state.status = BlackjackStatus.FINISHED
             round_state.outcome = BlackjackOutcome.FORFEITED
             round_state.payout = 0

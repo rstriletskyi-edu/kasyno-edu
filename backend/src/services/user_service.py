@@ -1,19 +1,30 @@
+import logging
 import math
 from numbers import Real
 
-from google.cloud import firestore
 from google.api_core.exceptions import AlreadyExists, GoogleAPICallError, RetryError
 from google.auth.exceptions import GoogleAuthError
+from google.cloud import firestore
 from google.cloud.firestore import Client, SERVER_TIMESTAMP
 from pydantic import ValidationError
 
 from src.models.auth import AuthenticatedUser, CurrentUserResponse, UserProfile
+from src.models.evaluation import Verdict
+from src.models.user import (
+    FlashcardStatsResponse,
+    GameType,
+    GamesStatsResponse,
+    SingleGameStatsResponse,
+    UserStatsResponse,
+)
 from src.utils.exceptions import (
     AuthenticationError,
     InsufficientCreditsError,
     ProfileAlreadyExistsError,
     ProfileUnavailableError,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class UserService:
@@ -28,6 +39,85 @@ class UserService:
         if not math.isfinite(amount) or amount <= 0:
             raise ValueError("Credits value must be positive")
         return amount
+
+    @staticmethod
+    def _validate_positive_int(value: int, field_name: str) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{field_name} must be a positive integer")
+        return value
+
+    @staticmethod
+    def _validate_non_negative_int(value: int, field_name: str) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"{field_name} must be a non-negative integer")
+        return value
+
+    @staticmethod
+    def _normalize_display_name(value: object) -> str | None:
+        if not isinstance(value, str):
+            return None
+        stripped = value.strip()
+        return stripped or None
+
+    @staticmethod
+    def _extract_nested_dict(data: dict[str, object], *keys: str) -> dict[str, object]:
+        current: object = data
+        for key in keys:
+            if not isinstance(current, dict):
+                return {}
+            current = current.get(key)
+        return current if isinstance(current, dict) else {}
+
+    @classmethod
+    def _build_updated_flashcard_stats(
+        cls,
+        data: dict[str, object],
+        *,
+        verdict: Verdict,
+        score: int,
+        credits_received: int,
+    ) -> dict[str, int]:
+        current = cls._extract_nested_dict(data, "stats", "flashcards")
+        answered = int(current.get("answered", 0)) + 1
+        correct = int(current.get("correct", 0)) + (1 if verdict == Verdict.CORRECT else 0)
+        partial = int(current.get("partial", 0)) + (1 if verdict == Verdict.PARTIAL else 0)
+        incorrect = int(current.get("incorrect", 0)) + (1 if verdict == Verdict.INCORRECT else 0)
+        total_score_sum = int(current.get("total_score_sum", 0)) + score
+        credits_earned = int(current.get("credits_earned", 0)) + credits_received
+        return {
+            "answered": answered,
+            "correct": correct,
+            "partial": partial,
+            "incorrect": incorrect,
+            "total_score_sum": total_score_sum,
+            "credits_earned": credits_earned,
+        }
+
+    @classmethod
+    def _build_updated_game_stats(
+        cls,
+        data: dict[str, object],
+        *,
+        game: GameType,
+        bet: int,
+        payout: int,
+    ) -> dict[str, int]:
+        current = cls._extract_nested_dict(data, "stats", "games", game.value)
+        prev_wagered = int(current.get("total_wagered", 0))
+        prev_payout = int(current.get("total_payout", 0))
+        prev_net = int(current.get("net_credits", prev_payout - prev_wagered))
+        net_delta = payout - bet
+        win_value = payout if game == GameType.SLOTS else max(0, net_delta)
+
+        return {
+            "rounds_played": int(current.get("rounds_played", 0)) + 1,
+            "games_won": int(current.get("games_won", 0)) + (1 if payout > bet else 0),
+            "total_wagered": prev_wagered + bet,
+            "total_payout": prev_payout + payout,
+            "net_credits": prev_net + net_delta,
+            "biggest_bet": max(int(current.get("biggest_bet", 0)), bet),
+            "biggest_win": max(int(current.get("biggest_win", 0)), win_value),
+        }
 
     @staticmethod
     def _transaction_document(value: float, reason: str) -> dict[str, object]:
@@ -99,6 +189,55 @@ class UserService:
         amount = self._validate_positive_amount(value)
         self._modify_credits(user, -amount, reason)
 
+    def record_flashcard_evaluation(
+        self,
+        user: AuthenticatedUser,
+        *,
+        verdict: Verdict,
+        score: int,
+        credits_received: int,
+        reason: str,
+    ) -> None:
+        """Atomically record flashcard learning stats and credit any earned reward."""
+        if not isinstance(verdict, Verdict):
+            raise ValueError("Verdict must be a valid Verdict")
+        self._validate_non_negative_int(score, "Score")
+        if score > 100:
+            raise ValueError("Score must be between 0 and 100")
+        self._validate_non_negative_int(credits_received, "Credits received")
+        self._validate_uid(user.uid)
+
+        user_reference = self._db.collection("users").document(user.uid)
+
+        @firestore.transactional
+        def record(transaction, reference) -> None:
+            snapshot = reference.get(transaction=transaction)
+            if not snapshot.exists:
+                raise ProfileUnavailableError()
+            data = snapshot.to_dict() or {}
+            updates: dict[str, object] = {
+                "stats.flashcards": self._build_updated_flashcard_stats(
+                    data,
+                    verdict=verdict,
+                    score=score,
+                    credits_received=credits_received,
+                )
+            }
+            if credits_received > 0:
+                current_credits = data.get("credits", 0)
+                updates["credits"] = current_credits + float(credits_received)
+                transaction.create(
+                    reference.collection("transactions").document(),
+                    self._transaction_document(float(credits_received), reason),
+                )
+            transaction.update(reference, updates)
+
+        try:
+            transaction = self._db.transaction()
+            record(transaction, user_reference)
+        except (GoogleAPICallError, RetryError, GoogleAuthError):
+            raise ProfileUnavailableError() from None
+
     def settle_game_wager(
         self,
         user: AuthenticatedUser,
@@ -106,12 +245,14 @@ class UserService:
         payout: int,
         bet_reason: str,
         win_reason: str,
+        *,
+        game: GameType | None = None,
     ) -> int:
-        """Atomically verify balance, deduct wager, credit payout, and log transactions."""
-        if isinstance(bet, bool) or not isinstance(bet, int) or bet <= 0:
-            raise ValueError("Bet amount must be a positive integer")
-        if isinstance(payout, bool) or not isinstance(payout, int) or payout < 0:
-            raise ValueError("Payout amount must be a non-negative integer")
+        """Atomically verify balance, deduct wager, credit payout, log transactions, and record stats."""
+        self._validate_positive_int(bet, "Bet amount")
+        self._validate_non_negative_int(payout, "Payout amount")
+        if game is not None and not isinstance(game, GameType):
+            raise ValueError("Game must be a valid GameType")
         self._validate_uid(user.uid)
 
         user_reference = self._db.collection("users").document(user.uid)
@@ -126,7 +267,12 @@ class UserService:
             if current_credits < bet:
                 raise InsufficientCreditsError()
             new_credits = current_credits - bet + payout
-            transaction.update(reference, {"credits": new_credits})
+            updates: dict[str, object] = {"credits": new_credits}
+            if game is not None:
+                updates[f"stats.games.{game.value}"] = self._build_updated_game_stats(
+                    data, game=game, bet=bet, payout=payout
+                )
+            transaction.update(reference, updates)
             transactions = reference.collection("transactions")
             transaction.create(
                 transactions.document(),
@@ -165,10 +311,18 @@ class UserService:
         user: AuthenticatedUser,
         amount: int,
         reason: str,
+        *,
+        game: GameType | None = None,
+        bet: int | None = None,
     ) -> int:
-        """Atomically credit a positive payout or refund and log the transaction."""
-        if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
-            raise ValueError("Payout amount must be a positive integer")
+        """Atomically credit a positive payout or refund, log transaction, and optionally record stats."""
+        self._validate_positive_int(amount, "Payout amount")
+        if game is not None:
+            if not isinstance(game, GameType):
+                raise ValueError("Game must be a valid GameType")
+            if bet is None:
+                raise ValueError("Bet amount is required when recording game stats")
+            self._validate_positive_int(bet, "Bet amount")
         self._validate_uid(user.uid)
 
         user_reference = self._db.collection("users").document(user.uid)
@@ -181,7 +335,12 @@ class UserService:
             data = snapshot.to_dict() or {}
             current_credits = int(data.get("credits", 0))
             new_credits = current_credits + amount
-            transaction.update(reference, {"credits": new_credits})
+            updates: dict[str, object] = {"credits": new_credits}
+            if game is not None and bet is not None:
+                updates[f"stats.games.{game.value}"] = self._build_updated_game_stats(
+                    data, game=game, bet=bet, payout=amount
+                )
+            transaction.update(reference, updates)
             transaction.create(
                 reference.collection("transactions").document(),
                 self._transaction_document(amount, reason),
@@ -191,6 +350,44 @@ class UserService:
         try:
             transaction = self._db.transaction()
             return credit(transaction, user_reference)
+        except (GoogleAPICallError, RetryError, GoogleAuthError):
+            raise ProfileUnavailableError() from None
+
+    def record_game_result(
+        self,
+        user: AuthenticatedUser,
+        *,
+        game: GameType,
+        bet: int,
+        payout: int,
+    ) -> None:
+        """Atomically record statistics for a finished game round without modifying credits."""
+        if not isinstance(game, GameType):
+            raise ValueError("Game must be a valid GameType")
+        self._validate_positive_int(bet, "Bet amount")
+        self._validate_non_negative_int(payout, "Payout amount")
+        self._validate_uid(user.uid)
+
+        user_reference = self._db.collection("users").document(user.uid)
+
+        @firestore.transactional
+        def record(transaction, reference) -> None:
+            snapshot = reference.get(transaction=transaction)
+            if not snapshot.exists:
+                raise ProfileUnavailableError()
+            data = snapshot.to_dict() or {}
+            transaction.update(
+                reference,
+                {
+                    f"stats.games.{game.value}": self._build_updated_game_stats(
+                        data, game=game, bet=bet, payout=payout
+                    )
+                },
+            )
+
+        try:
+            transaction = self._db.transaction()
+            record(transaction, user_reference)
         except (GoogleAPICallError, RetryError, GoogleAuthError):
             raise ProfileUnavailableError() from None
 
@@ -218,17 +415,90 @@ class UserService:
         )
         reference.create(self._transaction_document(value, reason))
 
-    def get_current_user(self, user: AuthenticatedUser) -> CurrentUserResponse:
-        """Read-only: never creates or modifies users/{uid}."""
+    def get_user_stats(self, user: AuthenticatedUser) -> UserStatsResponse:
+        """Read-only: return learning and minigame stats with safe zero defaults."""
         self._validate_uid(user.uid)
 
         try:
             snapshot = self._db.collection("users").document(user.uid).get()
             if not snapshot.exists:
                 raise ProfileUnavailableError()
-            profile = UserProfile.model_validate(snapshot.to_dict())
+            data = snapshot.to_dict() or {}
+
+            flashcards_raw = self._extract_nested_dict(data, "stats", "flashcards")
+            answered = int(flashcards_raw.get("answered", 0))
+            correct = int(flashcards_raw.get("correct", 0))
+            partial = int(flashcards_raw.get("partial", 0))
+            incorrect = int(flashcards_raw.get("incorrect", 0))
+            total_score_sum = int(flashcards_raw.get("total_score_sum", 0))
+            credits_earned = int(flashcards_raw.get("credits_earned", 0))
+            average_score = round(total_score_sum / answered, 2) if answered > 0 else 0.0
+            accuracy_rate = round((correct / answered) * 100, 2) if answered > 0 else 0.0
+
+            flashcards = FlashcardStatsResponse(
+                answered=answered,
+                correct=correct,
+                partial=partial,
+                incorrect=incorrect,
+                total_score_sum=total_score_sum,
+                credits_earned=credits_earned,
+                average_score=average_score,
+                accuracy_rate=accuracy_rate,
+            )
+
+            per_game: dict[GameType, SingleGameStatsResponse] = {}
+            for game in GameType:
+                game_raw = self._extract_nested_dict(data, "stats", "games", game.value)
+                total_wagered = int(game_raw.get("total_wagered", 0))
+                total_payout = int(game_raw.get("total_payout", 0))
+                net_credits = int(game_raw.get("net_credits", total_payout - total_wagered))
+                per_game[game] = SingleGameStatsResponse(
+                    rounds_played=int(game_raw.get("rounds_played", 0)),
+                    games_won=int(game_raw.get("games_won", 0)),
+                    total_wagered=total_wagered,
+                    total_payout=total_payout,
+                    net_credits=net_credits,
+                    biggest_bet=int(game_raw.get("biggest_bet", 0)),
+                    biggest_win=int(game_raw.get("biggest_win", 0)),
+                )
+
+            game_values = list(per_game.values())
+            games = GamesStatsResponse(
+                ruleta=per_game[GameType.RULETA],
+                slots=per_game[GameType.SLOTS],
+                blackjack=per_game[GameType.BLACKJACK],
+                games_played=sum(item.rounds_played for item in game_values),
+                games_won=sum(item.games_won for item in game_values),
+                total_wagered=sum(item.total_wagered for item in game_values),
+                total_payout=sum(item.total_payout for item in game_values),
+                net_game_profit=sum(item.net_credits for item in game_values),
+                biggest_bet=max((item.biggest_bet for item in game_values), default=0),
+                biggest_win=max((item.biggest_win for item in game_values), default=0),
+            )
+            return UserStatsResponse(flashcards=flashcards, games=games)
+        except (GoogleAPICallError, RetryError, GoogleAuthError, ValidationError, TypeError, ValueError):
+            raise ProfileUnavailableError() from None
+
+    def get_current_user(self, user: AuthenticatedUser) -> CurrentUserResponse:
+        """Read-only for credits/profile; best-effort backfill for missing display_name."""
+        self._validate_uid(user.uid)
+
+        try:
+            reference = self._db.collection("users").document(user.uid)
+            snapshot = reference.get()
+            if not snapshot.exists:
+                raise ProfileUnavailableError()
+            data = snapshot.to_dict() or {}
+            profile = UserProfile.model_validate(data)
         except (GoogleAPICallError, RetryError, GoogleAuthError, ValidationError):
             raise ProfileUnavailableError() from None
+
+        token_display_name = self._normalize_display_name(user.display_name)
+        if self._normalize_display_name(data.get("display_name")) is None and token_display_name is not None:
+            try:
+                reference.update({"display_name": token_display_name})
+            except (GoogleAPICallError, RetryError, GoogleAuthError) as exc:
+                logger.warning("Failed to backfill display_name for user %s: %s", user.uid, exc)
 
         return CurrentUserResponse(**user.model_dump(), profile=profile)
 
@@ -238,8 +508,12 @@ class UserService:
 
         try:
             reference = self._db.collection("users").document(user.uid)
+            initial_doc: dict[str, object] = {"created_at": SERVER_TIMESTAMP, "credits": 0}
+            display_name = self._normalize_display_name(user.display_name)
+            if display_name is not None:
+                initial_doc["display_name"] = display_name
             try:
-                reference.create({"created_at": SERVER_TIMESTAMP, "credits": 0})
+                reference.create(initial_doc)
             except AlreadyExists:
                 raise ProfileAlreadyExistsError() from None
             snapshot = reference.get()

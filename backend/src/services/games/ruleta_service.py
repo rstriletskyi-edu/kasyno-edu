@@ -9,6 +9,7 @@ from src.models.ruleta import (
     RuletaSpinRequest,
     RuletaSpinResponse,
 )
+from src.models.user import GameType
 from src.services.games.ruleta_rules import calculate_bet_payout, get_pocket_color
 from src.services.user_service import UserService
 from src.utils.exceptions import BetLimitExceededError
@@ -96,6 +97,7 @@ class RuletaService:
             total_payout,
             self.BET_REASON,
             self.WIN_REASON,
+            game=GameType.RULETA,
         )
 
         return RuletaSpinResponse(
