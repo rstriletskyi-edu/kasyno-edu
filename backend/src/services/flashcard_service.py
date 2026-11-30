@@ -2,7 +2,7 @@ import random
 
 from firebase_admin.db import Reference
 
-from src.models.flashcard import FlashcardResponse
+from src.models.flashcard import FlashcardResponse, PaginatedFlashcardsResponse
 from src.services.firebase_service import get_realtime_db
 from src.utils.exceptions import NoFlashcardsAvailableError
 
@@ -45,6 +45,47 @@ class FlashcardService:
 
         return self.get_flashcard_by_id(random.choice(available_ids))
 
+    def list_flashcards(
+        self,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> PaginatedFlashcardsResponse:
+        if page < 1:
+            raise ValueError("page must be at least 1")
+        if page_size < 1:
+            raise ValueError("page_size must be at least 1")
+
+        snapshot = self._questions().get()
+        if not isinstance(snapshot, dict):
+            return PaginatedFlashcardsResponse(
+                items=[],
+                page=page,
+                page_size=page_size,
+                total=0,
+                total_pages=0,
+            )
+
+        entries: list[tuple[str, FlashcardResponse]] = []
+        for key, value in snapshot.items():
+            if not isinstance(key, str) or not _is_safe_key(key) or not isinstance(value, dict):
+                continue
+            card = _parse_flashcard(key, value)
+            if card is not None:
+                entries.append((key, card))
+
+        entries.sort(key=lambda entry: (entry[1].id, entry[0]))
+        cards = [card for _, card in entries]
+        total = len(cards)
+        total_pages = (total + page_size - 1) // page_size if total > 0 else 0
+        start = (page - 1) * page_size
+        return PaginatedFlashcardsResponse(
+            items=cards[start : start + page_size],
+            page=page,
+            page_size=page_size,
+            total=total,
+            total_pages=total_pages,
+        )
+
     def _questions(self) -> Reference:
         return get_realtime_db().child(self._questions_path)
 
@@ -53,13 +94,13 @@ def _is_safe_key(key: str) -> bool:
     return bool(key) and not any(char in key for char in _INVALID_KEY_CHARS)
 
 
-def _to_flashcard(key: str, data: dict[str, object]) -> FlashcardResponse:
+def _parse_flashcard(key: str, data: dict[str, object]) -> FlashcardResponse | None:
     content = data.get("content")
     answer = data.get("answer")
     if not isinstance(content, str) or not content.strip():
-        raise NoFlashcardsAvailableError()
+        return None
     if not isinstance(answer, str) or not answer.strip():
-        raise NoFlashcardsAvailableError()
+        return None
 
     record_id = data.get("id")
     category = data.get("category")
@@ -69,3 +110,10 @@ def _to_flashcard(key: str, data: dict[str, object]) -> FlashcardResponse:
         expected_answer=answer,
         category=category if isinstance(category, str) and category.strip() else "Ogólne",
     )
+
+
+def _to_flashcard(key: str, data: dict[str, object]) -> FlashcardResponse:
+    card = _parse_flashcard(key, data)
+    if card is None:
+        raise NoFlashcardsAvailableError()
+    return card

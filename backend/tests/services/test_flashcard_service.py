@@ -122,3 +122,124 @@ def test_get_random_flashcard_excludes_ids_and_handles_exhaustion(
 
     with pytest.raises(NoFlashcardsAvailableError):
         service.get_random_flashcard(["card-1", "card-2"])
+
+
+def test_list_flashcards_sorts_deterministically_and_slices_pages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Unordered keys, custom ids, tie-breaking by key, and default category fallback
+    _patch_db(
+        monkeypatch,
+        {
+            "key-z": {"id": "c-03", "content": "Q3", "answer": "A3", "category": "Historia"},
+            "key-b": {"id": "c-02", "content": "Q2b", "answer": "A2b"},
+            "key-a": {"id": "c-02", "content": "Q2a", "answer": "A2a", "category": "   "},
+            "c-01": {"content": "Q1", "answer": "A1", "category": "Matematyka"},
+            "c-04": {"content": "Q4", "answer": "A4"},
+        },
+    )
+    service = FlashcardService("questions")
+
+    page1 = service.list_flashcards(page=1, page_size=2)
+    assert page1.page == 1
+    assert page1.page_size == 2
+    assert page1.total == 5
+    assert page1.total_pages == 3
+    assert [(item.id, item.question, item.category) for item in page1.items] == [
+        ("c-01", "Q1", "Matematyka"),
+        ("c-02", "Q2a", "Ogólne"),
+    ]
+
+    page2 = service.list_flashcards(page=2, page_size=2)
+    assert [(item.id, item.question) for item in page2.items] == [
+        ("c-02", "Q2b"),
+        ("c-03", "Q3"),
+    ]
+
+    page3 = service.list_flashcards(page=3, page_size=2)
+    assert [(item.id, item.question, item.expected_answer) for item in page3.items] == [
+        ("c-04", "Q4", "A4"),
+    ]
+
+    out_of_range = service.list_flashcards(page=4, page_size=2)
+    assert out_of_range.items == []
+    assert out_of_range.page == 4
+    assert out_of_range.page_size == 2
+    assert out_of_range.total == 5
+    assert out_of_range.total_pages == 3
+
+    # Reversed snapshot insertion order produces identical page 1
+    _patch_db(
+        monkeypatch,
+        {
+            "c-04": {"content": "Q4", "answer": "A4"},
+            "c-01": {"content": "Q1", "answer": "A1", "category": "Matematyka"},
+            "key-a": {"id": "c-02", "content": "Q2a", "answer": "A2a", "category": "   "},
+            "key-b": {"id": "c-02", "content": "Q2b", "answer": "A2b"},
+            "key-z": {"id": "c-03", "content": "Q3", "answer": "A3", "category": "Historia"},
+        },
+    )
+    assert service.list_flashcards(page=1, page_size=2) == page1
+
+    # Exact division boundary (4 cards with page_size=2 -> total_pages=2)
+    _patch_db(
+        monkeypatch,
+        {
+            f"c-{i}": {"content": f"Q{i}", "answer": f"A{i}"}
+            for i in range(1, 5)
+        },
+    )
+    exact = service.list_flashcards(page=2, page_size=2)
+    assert exact.total == 4
+    assert exact.total_pages == 2
+    assert len(exact.items) == 2
+
+
+def test_list_flashcards_handles_empty_and_non_dict_snapshots(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service = FlashcardService("questions")
+    for snapshot in (None, {}, ["unexpected-list"]):
+        _patch_db(monkeypatch, snapshot)
+        result = service.list_flashcards(page=1, page_size=20)
+        assert result.items == []
+        assert result.page == 1
+        assert result.page_size == 20
+        assert result.total == 0
+        assert result.total_pages == 0
+
+
+def test_list_flashcards_skips_malformed_and_unsafe_entries(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_db(
+        monkeypatch,
+        {
+            "bad.key": {"content": "Q", "answer": "A"},
+            "bad$key": {"content": "Q", "answer": "A"},
+            "not-a-dict": "invalid",
+            "empty-dict": {},
+            "blank-content": {"content": "   ", "answer": "A"},
+            "blank-answer": {"content": "Q", "answer": "   "},
+            "non-str-content": {"content": 123, "answer": "A"},
+            "non-str-answer": {"content": "Q", "answer": None},
+            "valid-2": {"content": "Q2", "answer": "A2", "category": "Fizyka"},
+            "valid-1": {"content": "Q1", "answer": "A1"},
+        },
+    )
+    result = FlashcardService("questions").list_flashcards(page=1, page_size=10)
+    assert result.total == 2
+    assert result.total_pages == 1
+    assert [(item.id, item.question, item.expected_answer, item.category) for item in result.items] == [
+        ("valid-1", "Q1", "A1", "Ogólne"),
+        ("valid-2", "Q2", "A2", "Fizyka"),
+    ]
+
+
+@pytest.mark.parametrize(("page", "page_size"), [(0, 20), (-1, 20), (1, 0), (1, -5)])
+def test_list_flashcards_rejects_non_positive_pagination_args(
+    page: int,
+    page_size: int,
+) -> None:
+    with pytest.raises(ValueError):
+        FlashcardService("questions").list_flashcards(page=page, page_size=page_size)

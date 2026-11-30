@@ -80,3 +80,122 @@ def test_get_concrete_flashcard_returns_card_or_404(
 
     assert client.get("/api/flashcards/missing").status_code == 404
     assert client.get("/api/flashcards/bad.key").status_code == 404
+
+
+def test_list_flashcards_returns_sorted_paginated_cards_and_skips_malformed(
+    flashcard_client: Callable[[dict[str, object] | None], TestClient],
+) -> None:
+    client = flashcard_client(
+        {
+            "card-3": {"content": "Q3", "answer": "A3", "category": "Historia"},
+            "bad.key": {"content": "Bad", "answer": "Bad"},
+            "malformed": {"content": "   ", "answer": "A"},
+            "not-a-dict": "nope",
+            "card-1": {"content": "Q1", "answer": "A1"},
+            "card-2": {"content": "Q2", "answer": "A2", "category": "Matematyka"},
+        }
+    )
+
+    res = client.get("/api/flashcards")
+    assert res.status_code == 200
+    assert res.json() == {
+        "items": [
+            {
+                "id": "card-1",
+                "question": "Q1",
+                "expected_answer": "A1",
+                "category": "Ogólne",
+            },
+            {
+                "id": "card-2",
+                "question": "Q2",
+                "expected_answer": "A2",
+                "category": "Matematyka",
+            },
+            {
+                "id": "card-3",
+                "question": "Q3",
+                "expected_answer": "A3",
+                "category": "Historia",
+            },
+        ],
+        "page": 1,
+        "page_size": 20,
+        "total": 3,
+        "total_pages": 1,
+    }
+
+
+def test_list_flashcards_paginates_slices_and_handles_out_of_range_pages(
+    flashcard_client: Callable[[dict[str, object] | None], TestClient],
+) -> None:
+    client = flashcard_client(
+        {
+            f"card-{i}": {"content": f"Q{i}", "answer": f"A{i}"}
+            for i in range(5, 0, -1)
+        }
+    )
+
+    page1 = client.get("/api/flashcards?page=1&page_size=2")
+    assert page1.status_code == 200
+    assert [item["id"] for item in page1.json()["items"]] == ["card-1", "card-2"]
+    assert page1.json()["total"] == 5
+    assert page1.json()["total_pages"] == 3
+
+    page2 = client.get("/api/flashcards?page=2&page_size=2")
+    assert page2.status_code == 200
+    assert [item["id"] for item in page2.json()["items"]] == ["card-3", "card-4"]
+
+    page3 = client.get("/api/flashcards?page=3&page_size=2")
+    assert page3.status_code == 200
+    assert [item["id"] for item in page3.json()["items"]] == ["card-5"]
+
+    page4 = client.get("/api/flashcards?page=4&page_size=2")
+    assert page4.status_code == 200
+    assert page4.json() == {
+        "items": [],
+        "page": 4,
+        "page_size": 2,
+        "total": 5,
+        "total_pages": 3,
+    }
+
+
+@pytest.mark.parametrize("questions_data", [None, {}])
+def test_list_flashcards_returns_empty_200_when_no_cards_exist(
+    flashcard_client: Callable[[dict[str, object] | None], TestClient],
+    questions_data: dict[str, object] | None,
+) -> None:
+    client = flashcard_client(questions_data)
+
+    res = client.get("/api/flashcards")
+    assert res.status_code == 200
+    assert res.json() == {
+        "items": [],
+        "page": 1,
+        "page_size": 20,
+        "total": 0,
+        "total_pages": 0,
+    }
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "page=0",
+        "page=-1",
+        "page=abc",
+        "page_size=0",
+        "page_size=-1",
+        "page_size=101",
+        "page_size=abc",
+    ],
+)
+def test_list_flashcards_rejects_invalid_query_params_with_422(
+    flashcard_client: Callable[[dict[str, object] | None], TestClient],
+    query: str,
+) -> None:
+    client = flashcard_client({})
+
+    res = client.get(f"/api/flashcards?{query}")
+    assert res.status_code == 422
