@@ -334,3 +334,19 @@ class BlackjackService:
                 await self._finish_dealer_turn(user, round_state)
 
             return self._to_response(round_state)
+
+    async def exit_game(
+        self,
+        user: AuthenticatedUser,
+        game_id: str,
+    ) -> BlackjackGameResponse:
+        """Forfeit an active Blackjack round without refunding the escrowed wager."""
+        round_state = self._store.require(user.uid, game_id)
+        async with round_state.lock:
+            if round_state.status != BlackjackStatus.IN_PROGRESS:
+                raise BlackjackInvalidActionError("Blackjack game is already finished")
+
+            round_state.status = BlackjackStatus.FINISHED
+            round_state.outcome = BlackjackOutcome.FORFEITED
+            round_state.payout = 0
+            return self._to_response(round_state)

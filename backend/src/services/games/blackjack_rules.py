@@ -48,6 +48,7 @@ class BlackjackOutcome(str, Enum):
     PLAYER_BUST = "player_bust"
     DEALER_BUST = "dealer_bust"
     PUSH = "push"
+    FORFEITED = "forfeited"
 
 
 class BlackjackAction(str, Enum):

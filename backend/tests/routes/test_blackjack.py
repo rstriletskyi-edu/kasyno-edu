@@ -70,6 +70,7 @@ def blackjack_client(
         ("POST", "/api/games/blackjack/missing-id/hit", None),
         ("POST", "/api/games/blackjack/missing-id/stand", None),
         ("POST", "/api/games/blackjack/missing-id/double", None),
+        ("POST", "/api/games/blackjack/missing-id/exit", None),
     ],
 )
 def test_blackjack_routes_require_bearer_token(
@@ -91,18 +92,24 @@ def test_blackjack_routes_require_bearer_token(
     assert db.seen_uids == []
 
 
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("POST", "/api/games/blackjack/start", {"bet_amount": 10}),
+        ("POST", "/api/games/blackjack/missing-id/exit", None),
+    ],
+)
 def test_blackjack_rejects_unverified_email(
     blackjack_client: Callable[..., tuple[TestClient, FakeFirestoreDB]],
     verify_token: Mock,
+    method: str,
+    path: str,
+    body: dict[str, object] | None,
 ) -> None:
     verify_token.return_value["email_verified"] = False
     client, db = blackjack_client()
 
-    response = client.post(
-        "/api/games/blackjack/start",
-        json={"bet_amount": 10},
-        headers=AUTH_HEADERS,
-    )
+    response = client.request(method, path, json=body, headers=AUTH_HEADERS)
 
     assert response.status_code == 403
     assert response.json() == {"detail": "Email verification required"}
@@ -120,6 +127,7 @@ def test_blackjack_openapi_declares_bearer_on_all_routes(
     assert schema["paths"]["/api/games/blackjack/{game_id}/hit"]["post"]["security"] == [{"HTTPBearer": []}]
     assert schema["paths"]["/api/games/blackjack/{game_id}/stand"]["post"]["security"] == [{"HTTPBearer": []}]
     assert schema["paths"]["/api/games/blackjack/{game_id}/double"]["post"]["security"] == [{"HTTPBearer": []}]
+    assert schema["paths"]["/api/games/blackjack/{game_id}/exit"]["post"]["security"] == [{"HTTPBearer": []}]
 
 
 @pytest.mark.parametrize("uid", UNSAFE_UIDS)
@@ -347,3 +355,74 @@ def test_unknown_game_id_returns_404(
     client, _ = blackjack_client()
     assert client.get("/api/games/blackjack/does-not-exist", headers=AUTH_HEADERS).status_code == 404
     assert client.post("/api/games/blackjack/does-not-exist/hit", headers=AUTH_HEADERS).status_code == 404
+    assert client.post("/api/games/blackjack/does-not-exist/exit", headers=AUTH_HEADERS).status_code == 404
+
+
+def test_exit_http_flow_forfeits_without_refund_releases_slot_and_handles_conflicts(
+    blackjack_client: Callable[..., tuple[TestClient, FakeFirestoreDB]],
+    verify_token: Mock,
+) -> None:
+    client, db = blackjack_client(credits=500)
+
+    started = client.post(
+        "/api/games/blackjack/start",
+        json={"bet_amount": 25},
+        headers=AUTH_HEADERS,
+    )
+    assert started.status_code == 201
+    game_id = started.json()["game_id"]
+
+    blocked_start = client.post(
+        "/api/games/blackjack/start",
+        json={"bet_amount": 25},
+        headers=AUTH_HEADERS,
+    )
+    assert blocked_start.status_code == 409
+
+    # Another user cannot exit the owner's game.
+    verify_token.return_value["uid"] = "other-user"
+    try:
+        foreign_exit = client.post(f"/api/games/blackjack/{game_id}/exit", headers=AUTH_HEADERS)
+        assert foreign_exit.status_code == 404
+    finally:
+        verify_token.return_value["uid"] = DEFAULT_UID
+
+    exited = client.post(f"/api/games/blackjack/{game_id}/exit", headers=AUTH_HEADERS)
+    assert exited.status_code == 200
+    assert exited.headers["cache-control"] == "no-store"
+    exit_body = exited.json()
+    assert exit_body["game_id"] == game_id
+    assert exit_body["status"] == "finished"
+    assert exit_body["outcome"] == "forfeited"
+    assert exit_body["bet_amount"] == 25
+    assert exit_body["payout"] == 0
+    assert exit_body["net_profit"] == -25
+    assert exit_body["new_balance"] == 475
+    assert exit_body["available_actions"] == []
+    assert exit_body["dealer_hidden_cards"] == 0
+    assert len(exit_body["dealer_cards"]) == 2
+    assert db.state["credits"] == 475
+    assert [data for _ref, data in db.state["transactions"]] == [
+        {"value": -25.0, "Reason": BlackjackService.BET_REASON, "timestamp": SERVER_TIMESTAMP},
+    ]
+
+    # Exiting an already forfeited round returns 409.
+    repeat_exit = client.post(f"/api/games/blackjack/{game_id}/exit", headers=AUTH_HEADERS)
+    assert repeat_exit.status_code == 409
+
+    # User can immediately start a new round without 409.
+    restarted = client.post(
+        "/api/games/blackjack/start",
+        json={"bet_amount": 25},
+        headers=AUTH_HEADERS,
+    )
+    assert restarted.status_code == 201
+    new_game_id = restarted.json()["game_id"]
+    assert new_game_id != game_id
+    assert restarted.json()["new_balance"] == 450
+
+    # Exiting a round finished normally via stand also returns 409.
+    stood = client.post(f"/api/games/blackjack/{new_game_id}/stand", headers=AUTH_HEADERS)
+    assert stood.status_code == 200
+    exit_after_stand = client.post(f"/api/games/blackjack/{new_game_id}/exit", headers=AUTH_HEADERS)
+    assert exit_after_stand.status_code == 409

@@ -7,7 +7,7 @@ The API base URL is `http://localhost:8000/api` (configured in Angular as `envir
 
 ## 1. Overview & Authentication
 
-Unlike Ruleta and Sloty, Blackjack is **stateful** across multiple player actions (`start` → `hit` / `stand` / `double`).
+Unlike Ruleta and Sloty, Blackjack is **stateful** across multiple player actions (`start` → `hit` / `stand` / `double` / `exit`).
 To keep outcomes tamper-proof:
 
 - The shoe (`BLACKJACK_DECK_COUNT` standard 52-card decks, shuffled with `secrets.randbelow`) and the dealer's hole card stay strictly on the server until the round finishes.
@@ -22,6 +22,7 @@ To keep outcomes tamper-proof:
 - **Standard Win / Dealer Bust**: Pays **1:1** (`total_payout = bet * 2`).
 - **Push (Tie)**: Stake returned (`total_payout = bet`).
 - **Player Actions**: `hit`, `stand`, and `double` (allowed only on the initial 2-card hand). Hitting to exactly `21` automatically triggers the dealer's turn.
+- **Forfeit / Exit**: Exiting an `in_progress` round via `POST /{game_id}/exit` forfeits the escrowed wager with no refund (`outcome = "forfeited"`, `payout = 0`) and immediately frees the active game slot.
 
 ### Round Lifecycle
 
@@ -33,6 +34,7 @@ stateDiagram-v2
     in_progress --> finished: POST /hit (bust or 21)
     in_progress --> finished: POST /stand
     in_progress --> finished: POST /double
+    in_progress --> finished: POST /exit (forfeited)
 ```
 
 ---
@@ -46,6 +48,7 @@ stateDiagram-v2
 | `POST /api/games/blackjack/{game_id}/hit` | `200` | Draw 1 card. Auto-finishes on bust (`> 21`) or auto-stands on `21`. |
 | `POST /api/games/blackjack/{game_id}/stand` | `200` | Reveal dealer hole card, draw dealer to `>= 17`, and settle payout. |
 | `POST /api/games/blackjack/{game_id}/double` | `200` | Available only on 2 cards: deduct matching `bet_amount`, draw 1 card, and finish round. |
+| `POST /api/games/blackjack/{game_id}/exit` | `200` | Forfeit an active round with no refund (`outcome = "forfeited"`, `payout = 0`) and free the active slot. |
 
 ### `POST /api/games/blackjack/start` Request Body
 
@@ -59,21 +62,21 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | `bet_amount` | strict integer | Yes | JSON integer (no floats, booleans, or strings) within `[BLACKJACK_MIN_BET_AMOUNT, BLACKJACK_MAX_BET_AMOUNT]` (default `1`–`1000`). Extra fields are rejected (`422`). |
 
-`GET /{game_id}`, `POST /{game_id}/hit`, `POST /{game_id}/stand`, and `POST /{game_id}/double` take no request body.
+`GET /{game_id}`, `POST /{game_id}/hit`, `POST /{game_id}/stand`, `POST /{game_id}/double`, and `POST /{game_id}/exit` take no request body.
 
 ---
 
 ### Unified Response Schema (`BlackjackGameResponse`)
 
-All 5 endpoints return the same shape:
+All 6 endpoints return the same shape:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `game_id` | string (UUID) | Server-generated round identifier for `/hit`, `/stand`, `/double`, and `GET /{game_id}`. |
+| `game_id` | string (UUID) | Server-generated round identifier for `/hit`, `/stand`, `/double`, `/exit`, and `GET /{game_id}`. |
 | `status` | `"in_progress" \| "finished"` | Current round state. |
-| `outcome` | string \| `null` | `null` while `in_progress`. When `finished`, one of: `"player_blackjack"`, `"dealer_blackjack"`, `"player_win"`, `"dealer_win"`, `"player_bust"`, `"dealer_bust"`, `"push"`. |
+| `outcome` | string \| `null` | `null` while `in_progress`. When `finished`, one of: `"player_blackjack"`, `"dealer_blackjack"`, `"player_win"`, `"dealer_win"`, `"player_bust"`, `"dealer_bust"`, `"push"`, `"forfeited"`. |
 | `bet_amount` | integer | Active wager (doubles if `POST /double` succeeds). |
-| `payout` | integer | Total credits returned (`0` while `in_progress` or on loss). |
+| `payout` | integer | Total credits returned (`0` while `in_progress`, on loss, or on forfeit). |
 | `net_profit` | integer | `payout - bet_amount`. |
 | `new_balance` | integer | Authoritative Firestore credit balance after the latest action. |
 | `player_cards` | `Card[]` | List of `{ "rank": "2".."10"\|"J"\|"Q"\|"K"\|"A", "suit": "spades"\|"hearts"\|"diamonds"\|"clubs" }`. |
@@ -138,6 +141,33 @@ All 5 endpoints return the same shape:
 }
 ```
 
+#### Example 3 — `POST /{game_id}/exit` (`200 OK`, finished forfeited)
+
+```json
+{
+  "game_id": "3f9a1c5c-4c3f-4a7f-8a8e-52f8c9f72e11",
+  "status": "finished",
+  "outcome": "forfeited",
+  "bet_amount": 25,
+  "payout": 0,
+  "net_profit": -25,
+  "new_balance": 475,
+  "player_cards": [
+    { "rank": "6", "suit": "spades" },
+    { "rank": "5", "suit": "hearts" }
+  ],
+  "player_value": 11,
+  "player_is_soft": false,
+  "dealer_cards": [
+    { "rank": "10", "suit": "clubs" },
+    { "rank": "8", "suit": "spades" }
+  ],
+  "dealer_value": 18,
+  "dealer_hidden_cards": 0,
+  "available_actions": []
+}
+```
+
 ---
 
 ## 3. Error Responses
@@ -188,7 +218,8 @@ export type BlackjackOutcome =
   | 'dealer_win'
   | 'player_bust'
   | 'dealer_bust'
-  | 'push';
+  | 'push'
+  | 'forfeited';
 
 export interface BlackjackCard {
   rank: Rank;
@@ -238,6 +269,10 @@ export class BlackjackService {
   doubleDown(gameId: string): Observable<BlackjackGameResponse> {
     return this.http.post<BlackjackGameResponse>(`${this.baseUrl}/${gameId}/double`, {});
   }
+
+  exit(gameId: string): Observable<BlackjackGameResponse> {
+    return this.http.post<BlackjackGameResponse>(`${this.baseUrl}/${gameId}/exit`, {});
+  }
 }
 ```
 
@@ -257,3 +292,4 @@ export class BlackjackService {
 - Winning payout: `+payout` with reason `"Blackjack: wygrana"`.
 - Push (tie) refund: `+payout` with reason `"Blackjack: zwrot"`.
 - Natural Blackjack / instant push on `/start` executes bet and payout atomically in a single Firestore transaction (`UserService.settle_game_wager`).
+- Forfeit via `POST /{game_id}/exit` performs no refund or payout transaction in Firestore (`payout = 0`; the escrowed initial wager is forfeited).

@@ -121,6 +121,7 @@ def test_resolve_outcome_covers_all_cases(
         (10, BlackjackOutcome.DEALER_BLACKJACK, 0),
         (10, BlackjackOutcome.PLAYER_BUST, 0),
         (10, BlackjackOutcome.DEALER_WIN, 0),
+        (10, BlackjackOutcome.FORFEITED, 0),
     ],
 )
 def test_calculate_payout_all_outcomes_and_3_to_2_rounding(

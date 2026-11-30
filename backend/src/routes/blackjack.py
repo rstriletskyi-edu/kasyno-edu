@@ -113,3 +113,20 @@ async def double_blackjack(
 ) -> BlackjackGameResponse:
     response.headers["Cache-Control"] = "no-store"
     return await service.double_down(user, game_id)
+
+
+@router.post(
+    "/{game_id}/exit",
+    response_model=BlackjackGameResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Forfeit and exit an active Classic Blackjack round",
+    responses=_ACTION_RESPONSES,
+)
+async def exit_blackjack(
+    game_id: str,
+    response: Response,
+    user: AuthenticatedUser = Depends(get_verified_user),
+    service: BlackjackService = Depends(get_blackjack_service),
+) -> BlackjackGameResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.exit_game(user, game_id)
