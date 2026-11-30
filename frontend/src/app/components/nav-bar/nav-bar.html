@@ -9,10 +9,23 @@
     <span class="wallet-amount">{{ credits() }} 🪙</span>
   </div>
 
-  <div class="nav-right">
+  <button
+    type="button"
+    class="hamburger-btn"
+    [class.open]="menuOpen()"
+    [attr.aria-expanded]="menuOpen()"
+    aria-label="Menu nawigacji"
+    (click)="toggleMenu()"
+  >
+    <span class="hamburger-bar"></span>
+    <span class="hamburger-bar"></span>
+    <span class="hamburger-bar"></span>
+  </button>
+
+  <div class="nav-right" [class.menu-open]="menuOpen()">
     <div class="nav-links">
-      <a routerLink="/dashboard" class="nav-btn">👤 Konto</a>
-      <a routerLink="/settings" class="nav-btn">⚙️ Ustawienia</a>
+      <a routerLink="/dashboard" class="nav-btn" (click)="closeMenu()">👤 Konto</a>
+      <a routerLink="/settings" class="nav-btn" (click)="closeMenu()">⚙️ Ustawienia</a>
     </div>
     <div class="log-out">
       <button type="button" class="logout-btn" (click)="logout()" [disabled]="isLoggingOut()">

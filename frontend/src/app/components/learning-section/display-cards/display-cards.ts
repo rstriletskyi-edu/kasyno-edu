@@ -221,6 +221,13 @@ export class DisplayCards implements OnInit, OnDestroy {
     this.saveState();
   }
 
+  onAnswerKeydown(event: KeyboardEvent) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      this.submitAnswer();
+    }
+  }
+
   returnToMenu() {
     this.cancelPendingRequests();
     this.storageService.removeItem(FLASHCARD_STATE_STORAGE_KEY);
@@ -301,7 +308,7 @@ export class DisplayCards implements OnInit, OnDestroy {
   }
 
   submitAnswer() {
-    if (this.isFlipped() || !this.answer().trim()) {
+    if (this.isFlipped() || this.loading() || !this.answer().trim()) {
       return;
     }
 

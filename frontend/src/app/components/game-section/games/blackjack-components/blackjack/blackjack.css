@@ -1,22 +1,23 @@
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   width: 100%;
-  height: 100%;
-  min-height: 420px;
+  min-height: 460px;
 }
 
 .blackjack-table {
   box-sizing: border-box;
+  flex: 1;
   width: 100%;
-  height: 100%;
-  min-height: 420px;
+  min-height: 460px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 24px;
+  gap: 22px;
+  padding: 28px;
   border: 1px solid #bfd2c4;
-  border-radius: 8px;
-  background: radial-gradient(circle at 50% 55%, rgb(56 109 80 / 28%), transparent 38%), #153d2d;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 55%, rgb(56 109 80 / 32%), transparent 45%), #153d2d;
   color: #f7faf7;
 }
 
@@ -26,7 +27,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
 }
 
 .table-header h2,
@@ -39,32 +40,36 @@
 
 .table-label {
   color: #bdd1c2;
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .table-header h2 {
   margin-top: 4px;
-  font-size: 24px;
+  font-size: 26px;
 }
 
 .balance {
   display: grid;
-  gap: 2px;
+  gap: 3px;
   text-align: right;
 }
 
 .balance span {
   color: #bdd1c2;
-  font-size: 12px;
+  font-size: 13px;
+}
+
+.balance strong {
+  font-size: 18px;
 }
 
 .table-error {
   margin: 0;
-  padding: 10px 12px;
+  padding: 10px 14px;
   border: 1px solid #e6a4a4;
-  border-radius: 6px;
+  border-radius: 8px;
   background: rgb(107 24 24 / 35%);
   color: #fff1f1;
 }
@@ -72,9 +77,9 @@
 .table-content {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr minmax(120px, 0.35fr) 1fr;
+  grid-template-columns: 1fr minmax(140px, 0.4fr) 1fr;
   align-items: center;
-  gap: 20px;
+  gap: 24px;
 }
 
 .hand {
@@ -82,37 +87,41 @@
 }
 
 .hand-heading {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   color: #dce9df;
 }
 
+.hand-heading h3 {
+  font-size: 20px;
+}
+
 .hand-heading span {
-  font-size: 14px;
+  font-size: 15px;
   color: #bdd1c2;
 }
 
 .cards {
-  min-height: 118px;
+  min-height: 144px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
 
 .card {
-  width: 72px;
-  height: 104px;
+  width: 88px;
+  height: 126px;
   box-sizing: border-box;
   display: grid;
   place-items: center;
   border: 1px solid #bcc6bd;
-  border-radius: 6px;
+  border-radius: 8px;
   background: #fffdf8;
   color: #182018;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 700;
-  box-shadow: 0 8px 18px rgb(8 24 16 / 24%);
+  box-shadow: 0 10px 20px rgb(8 24 16 / 26%);
 }
 
 .card.red {
@@ -133,65 +142,70 @@
 .round-status,
 .round-result {
   border: 1px solid rgb(220 233 223 / 25%);
-  border-radius: 6px;
+  border-radius: 8px;
   background: rgb(9 31 21 / 42%);
 }
 
 .round-status {
-  padding: 10px 14px;
+  padding: 12px 18px;
+  font-size: 16px;
+  font-weight: 600;
   color: #dce9df;
 }
 
 .round-result {
-  min-width: 150px;
+  min-width: 164px;
   display: grid;
   gap: 6px;
-  padding: 14px;
+  padding: 16px;
 }
 
 .round-result strong {
-  font-size: 18px;
+  font-size: 20px;
 }
 
 .round-result span,
 .bet-summary {
   color: #bdd1c2;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .table-controls {
-  min-height: 52px;
+  min-height: 56px;
   justify-content: flex-end;
 }
 
 .stake-field {
   margin-right: auto;
   display: grid;
-  gap: 5px;
+  gap: 6px;
   color: #dce9df;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .stake-field input {
-  width: 120px;
-  height: 40px;
+  width: 136px;
+  height: 44px;
   box-sizing: border-box;
   border: 1px solid #91a99a;
-  border-radius: 5px;
+  border-radius: 6px;
   background: #f7faf7;
   color: #182018;
-  padding: 8px 10px;
+  padding: 8px 12px;
   font: inherit;
+  font-size: 16px;
 }
 
 .action-button {
-  min-width: 88px;
-  min-height: 42px;
+  min-width: 104px;
+  min-height: 46px;
+  padding: 0 18px;
   border: 1px solid #cbd9cf;
-  border-radius: 5px;
+  border-radius: 8px;
   background: #edf4ef;
   color: #183426;
   font: inherit;
+  font-size: 16px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -232,9 +246,9 @@
   }
 
   .card {
-    width: 58px;
-    height: 84px;
-    font-size: 22px;
+    width: 62px;
+    height: 90px;
+    font-size: 24px;
   }
 
   .table-controls {

@@ -218,4 +218,57 @@ describe('DisplayCards', () => {
     expect(saved?.isFlipped).toBe(false);
     expect(saved?.answer).toBe('Moja odpowiedź w trakcie ewaluacji');
   });
+
+  it('should submit answer on Enter key without Shift and allow newline on Shift+Enter', () => {
+    component.updateAnswer('Moja odpowiedź');
+    fixture.detectChanges();
+
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    expect(textarea).toBeTruthy();
+
+    const shiftEnterEvent = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      shiftKey: true,
+      cancelable: true,
+    });
+    textarea.dispatchEvent(shiftEnterEvent);
+    expect(shiftEnterEvent.defaultPrevented).toBe(false);
+    expect(evalServiceMock.getAnswerEvaluation).not.toHaveBeenCalled();
+
+    const enterEvent = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      shiftKey: false,
+      cancelable: true,
+    });
+    textarea.dispatchEvent(enterEvent);
+    fixture.detectChanges();
+
+    expect(enterEvent.defaultPrevented).toBe(true);
+    expect(evalServiceMock.getAnswerEvaluation).toHaveBeenCalledWith('session-123', {
+      question_id: 'card-1',
+      user_answer: 'Moja odpowiedź',
+    });
+    expect(component.isFlipped()).toBe(true);
+  });
+
+  it('should render evaluation fields in preserved order on the back of the flashcard', () => {
+    component.updateAnswer('Centralna jednostka');
+    component.submitAnswer();
+    fixture.detectChanges();
+
+    const backCard = fixture.nativeElement.querySelector('.display-card-back') as HTMLElement;
+    const text = backCard.textContent ?? '';
+
+    const creditsIndex = text.indexOf('Otrzymałeś kredytów:');
+    const userAnswerIndex = text.indexOf('Twoja odpowiedź:');
+    const verdictIndex = text.indexOf('Twoja odpowiedź jest');
+    const explanationIndex = text.indexOf('Poprawna odpowiedź.');
+    const expectedAnswerIndex = text.indexOf('Odpowiedź wzorcowa:');
+
+    expect(creditsIndex).toBeGreaterThanOrEqual(0);
+    expect(userAnswerIndex).toBeGreaterThan(creditsIndex);
+    expect(verdictIndex).toBeGreaterThan(userAnswerIndex);
+    expect(explanationIndex).toBeGreaterThan(verdictIndex);
+    expect(expectedAnswerIndex).toBeGreaterThan(explanationIndex);
+  });
 });

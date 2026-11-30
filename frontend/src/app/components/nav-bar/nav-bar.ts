@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { CurrentUserService } from '../../services/current-user.service';
 import { FirebaseAuthService } from '../../services/firebase-auth.service';
@@ -24,12 +24,34 @@ export class NavBar implements OnInit {
   readonly credits = this.users.credits;
   readonly isLoggingOut = signal(false);
   readonly logoutError = signal('');
+  readonly menuOpen = signal(false);
 
   ngOnInit(): void {
     this.users.refreshCredits();
   }
 
+  toggleMenu(): void {
+    this.menuOpen.update((open) => !open);
+  }
+
+  closeMenu(): void {
+    this.menuOpen.set(false);
+  }
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    if (typeof window !== 'undefined' && window.innerWidth > 1040 && this.menuOpen()) {
+      this.menuOpen.set(false);
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    this.closeMenu();
+  }
+
   resetLearningSession(): void {
+    this.closeMenu();
     LearningSection.clearInAppSessionFlag();
     this.sessionStorageService.removeItem(FLASHCARD_STATE_STORAGE_KEY);
     if (typeof window !== 'undefined') {
@@ -45,6 +67,7 @@ export class NavBar implements OnInit {
     try {
       await this.auth.signOut();
       this.users.credits.set(0);
+      this.closeMenu();
       await this.router.navigate(['/auth/login'], { replaceUrl: true });
     } catch {
       this.logoutError.set('Nie udało się zakończyć wylogowania. Spróbuj ponownie.');

@@ -13,6 +13,7 @@
       }
     </div>
   }
+
   <div class="display-card-container">
     <div
       class="display-card-inner"
@@ -32,24 +33,43 @@
             <h2>Pytanie #{{ usedIds().length + 1 }}</h2>
           </div>
 
-          <div class="display-card-content">
-            <p class="question-text">{{ card.question }}</p>
-          </div>
+          <div class="display-card-body">
+            <div class="display-card-content question-panel">
+              <!-- Pole kategorii (do odkomentowania po uzupełnieniu kategorii w bazie):
+              <span class="card-category">{{ card.category }}</span>
+              -->
+              <p class="question-text">{{ card.question }}</p>
+            </div>
 
-          <div class="display-card-answer">
-            <textarea
-              placeholder="Wpisz swoją odpowiedź tutaj..."
-              [value]="answer()"
-              [attr.maxlength]="maxAnswerLength"
-              (input)="updateAnswer($any($event.target).value)"
-            ></textarea>
-            <span class="char-counter" [class.limit-reached]="answer().length >= maxAnswerLength">
-              {{ answer().length }}/{{ maxAnswerLength }}
-            </span>
+            <div class="display-card-answer">
+              <label class="answer-label" for="flashcard-answer-input">Twoja odpowiedź</label>
+              <div class="answer-input-wrapper">
+                <textarea
+                  id="flashcard-answer-input"
+                  class="answer-textarea"
+                  placeholder="Wpisz swoją odpowiedź tutaj..."
+                  [value]="answer()"
+                  [attr.maxlength]="maxAnswerLength"
+                  (input)="updateAnswer($any($event.target).value)"
+                  (keydown)="onAnswerKeydown($event)"
+                ></textarea>
+                <div class="answer-input-footer">
+                  <span class="answer-shortcut-hint">
+                    <kbd>Enter</kbd> wyślij &middot; <kbd>Shift</kbd> + <kbd>Enter</kbd> nowa linia
+                  </span>
+                  <span
+                    class="char-counter"
+                    [class.limit-reached]="answer().length >= maxAnswerLength"
+                  >
+                    {{ answer().length }}/{{ maxAnswerLength }}
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         } @else if (loadError()) {
           <div class="spinner-container">
-            <p class="spinner-text">Nie udało się pobrać fiszki.</p>
+            <p class="state-message">Nie udało się pobrać fiszki.</p>
           </div>
         } @else {
           <div class="spinner-container">
@@ -67,39 +87,52 @@
             <p class="spinner-text">Ewaluacja odpowiedzi...</p>
           </div>
         } @else if (loadError()) {
-          <p>Nie udało się pobrać fiszki.</p>
+          <div class="spinner-container">
+            <p class="state-message">Nie udało się pobrać fiszki.</p>
+          </div>
         } @else if (finished()) {
-          <p>To już wszystkie fiszki.</p>
+          <div class="spinner-container">
+            <p class="state-message">To już wszystkie fiszki.</p>
+          </div>
         } @else if (answerAnalysis(); as feedback) {
-          <!-- TODO: poprawić formatowanie wyniku 
-          - kolejność ma być taka jak teraz więc trzeba będzie zmienić ramy fiszki
-          - przód fiszki również powinien mieć białą czcionkę
-        -->
-          <div class="display-card-header">
-            <h2>Otrzymałeś kredytów: {{ feedback.creditsReceived }}</h2>
+          <div class="display-card-header display-card-header--back">
+            <h2>
+              Otrzymałeś kredytów:
+              <span class="credits-badge">🪙 {{ feedback.creditsReceived }}</span>
+            </h2>
           </div>
 
-          <div class="display-card-content">
-            <p class="answer-text">
-              <strong>Twoja odpowiedź:</strong><br />{{ feedback.userAnswer }}
-            </p>
-          </div>
+          <div class="display-card-body display-card-back-body">
+            <div class="eval-section">
+              <span class="eval-section-label">Twoja odpowiedź:</span>
+              <p class="answer-text user-answer-text">{{ feedback.userAnswer }}</p>
+            </div>
 
-          <div class="display-card-answer">
-            <p class="eval-verdict">
-              Twoja odpowiedź jest {{ feedback.verdict }}, a jej zgodność z wzorcem wynosi
-              {{ feedback.score }}%.
-            </p>
-          </div>
+            <div
+              class="eval-verdict-box"
+              [class.verdict-correct]="feedback.verdict === 'poprawna'"
+              [class.verdict-partial]="feedback.verdict === 'częściowo poprawna'"
+              [class.verdict-incorrect]="feedback.verdict === 'niepoprawna'"
+            >
+              <p class="eval-verdict">
+                Twoja odpowiedź jest <strong>{{ feedback.verdict }}</strong
+                >, a jej zgodność z wzorcem wynosi <strong>{{ feedback.score }}%</strong>.
+              </p>
+              <div class="score-bar-track" aria-hidden="true">
+                <div class="score-bar-fill" [style.width.%]="feedback.score"></div>
+              </div>
+            </div>
 
-          <div class="display-card-content">
-            <p class="answer-text">{{ feedback.explanation }}</p>
-          </div>
+            <div class="eval-section eval-section--explanation">
+              <p class="answer-text">{{ feedback.explanation }}</p>
+            </div>
 
-          <div class="display-card-content">
-            <p class="answer-text">
-              <strong>Odpowiedź wzorcowa:</strong><br />{{ feedback.expectedAnswer }}
-            </p>
+            <div class="eval-section eval-section--expected">
+              <span class="eval-section-label eval-section-label--expected">
+                Odpowiedź wzorcowa:
+              </span>
+              <p class="answer-text">{{ feedback.expectedAnswer }}</p>
+            </div>
           </div>
         }
       </div>
@@ -120,23 +153,25 @@
         Spróbuj ponownie
       </button>
     } @else if (!finished() && currentCard()) {
-      <button
-        class="previous-button"
-        type="button"
-        [disabled]="!usedIds().length || loading()"
-        (click)="previousFlashcard()"
-      >
-        Poprzednie pytanie
-      </button>
+      <div class="nav-actions">
+        <button
+          class="previous-button"
+          type="button"
+          [disabled]="!usedIds().length || loading()"
+          (click)="previousFlashcard()"
+        >
+          Poprzednie pytanie
+        </button>
 
-      <button
-        class="submit-button"
-        type="button"
-        [disabled]="(!isFlipped() && !answer().trim()) || loading()"
-        (click)="isFlipped() ? nextFlashcard($event) : submitAnswer()"
-      >
-        {{ isFlipped() ? 'Następne pytanie' : 'Prześlij odpowiedź' }}
-      </button>
+        <button
+          class="submit-button"
+          type="button"
+          [disabled]="(!isFlipped() && !answer().trim()) || loading()"
+          (click)="isFlipped() ? nextFlashcard($event) : submitAnswer()"
+        >
+          {{ isFlipped() ? 'Następne pytanie' : 'Prześlij odpowiedź' }}
+        </button>
+      </div>
     }
   </div>
 </div>

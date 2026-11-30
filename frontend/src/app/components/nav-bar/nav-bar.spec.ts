@@ -86,4 +86,35 @@ describe('NavBar', () => {
       expect.objectContaining({ type: RESET_LEARNING_SESSION_EVENT }),
     );
   });
+
+  it('toggles mobile hamburger menu and closes it on link click or Escape', () => {
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    const hamburgerBtn = fixture.nativeElement.querySelector('.hamburger-btn') as HTMLButtonElement;
+    const navRight = fixture.nativeElement.querySelector('.nav-right') as HTMLElement;
+
+    expect(hamburgerBtn).toBeTruthy();
+    expect(component.menuOpen()).toBe(false);
+    expect(navRight.classList.contains('menu-open')).toBe(false);
+
+    hamburgerBtn.click();
+    fixture.detectChanges();
+    expect(component.menuOpen()).toBe(true);
+    expect(navRight.classList.contains('menu-open')).toBe(true);
+
+    const accountLink = fixture.nativeElement.querySelector(
+      'a.nav-btn[routerLink="/dashboard"]',
+    ) as HTMLElement;
+    accountLink.click();
+    fixture.detectChanges();
+    expect(component.menuOpen()).toBe(false);
+
+    hamburgerBtn.click();
+    fixture.detectChanges();
+    expect(component.menuOpen()).toBe(true);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(component.menuOpen()).toBe(false);
+  });
 });
