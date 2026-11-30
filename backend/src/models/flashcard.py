@@ -9,3 +9,11 @@ class FlashcardResponse(BaseModel):
     question: str
     expected_answer: str
     category: str = "Ogólne"
+
+
+class PaginatedFlashcardsResponse(BaseModel):
+    items: list[FlashcardResponse]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int
