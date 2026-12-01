@@ -117,3 +117,8 @@ class BlackjackInvalidActionError(AppError):
 class BlackjackActiveGameExistsError(AppError):
     status_code = status.HTTP_409_CONFLICT
     detail = "An active Blackjack game already exists"
+
+
+class LeaderboardUnavailableError(AppError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    detail = "Leaderboard temporarily unavailable"

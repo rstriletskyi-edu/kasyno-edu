@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     llm_verify_rate_limit_max: int = Field(default=30, gt=0)
     llm_eval_rate_limit_max: int = Field(default=20, gt=0)
     credits_engine: str = "linear"
+    leaderboard_cache_ttl_seconds: int = Field(default=3600, gt=0)
 
     @field_validator("credits_engine", mode="before")
     @classmethod

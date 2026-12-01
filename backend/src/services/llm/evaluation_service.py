@@ -23,6 +23,7 @@ from src.services.flashcard_service import FlashcardService
 from src.services.llm.credits_factory import CreditsCalculator, build_credits_calculator
 from src.services.llm.evaluation_graph import EvaluationState, build_evaluation_graph
 from src.services.llm.llm_factory import build_chat_model, resolve_provider
+from src.services.leaderboard_service import LeaderboardService
 from src.services.user_service import UserService
 from src.utils.exceptions import (
     AppError,
@@ -56,10 +57,12 @@ class EvaluationService:
         model_factory: Callable[[Settings, str], BaseChatModel] | None = None,
         clock: Callable[[], datetime] | None = None,
         credits_calculator: CreditsCalculator | None = None,
+        leaderboard: LeaderboardService | None = None,
     ) -> None:
         self._settings = settings
         self._flashcards = flashcards
         self._user_service = user_service
+        self._leaderboard = leaderboard
         self._model_factory = model_factory or build_chat_model
         self._clock = clock or (lambda: datetime.now(timezone.utc))
         self.__credits_calculator = credits_calculator or build_credits_calculator(
@@ -161,7 +164,9 @@ class EvaluationService:
         score: int,
         credits: int,
     ) -> None:
-        user_service = self._user_service or UserService(get_firestore())
+        user_service = self._user_service or UserService(
+            get_firestore(), leaderboard=self._leaderboard
+        )
         user_service.record_flashcard_evaluation(
             user,
             verdict=verdict,

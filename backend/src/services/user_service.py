@@ -17,6 +17,7 @@ from src.models.user import (
     SingleGameStatsResponse,
     UserStatsResponse,
 )
+from src.services.leaderboard_service import LeaderboardService
 from src.utils.exceptions import (
     AuthenticationError,
     InsufficientCreditsError,
@@ -28,8 +29,27 @@ logger = logging.getLogger(__name__)
 
 
 class UserService:
-    def __init__(self, db: Client) -> None:
+    def __init__(self, db: Client, leaderboard: LeaderboardService | None = None) -> None:
         self._db = db
+        self._leaderboard = leaderboard
+
+    def _publish_to_leaderboard(
+        self,
+        uid: str,
+        *,
+        credits: float | None = None,
+        correct: int | None = None,
+        display_name: str | None = None,
+    ) -> None:
+        """Push committed values into the live leaderboard; never fail the committed write."""
+        if self._leaderboard is None:
+            return
+        try:
+            self._leaderboard.update_player(
+                uid, credits=credits, correct=correct, display_name=display_name
+            )
+        except Exception:
+            logger.warning("Failed to update leaderboard for user %s", uid, exc_info=True)
 
     @staticmethod
     def _validate_positive_amount(value: float) -> float:
@@ -155,21 +175,24 @@ class UserService:
                 raise ProfileUnavailableError()
             data = snapshot.to_dict() or {}
             current_credits = data.get("credits", 0)
+            new_credits = current_credits + signed_amount
             transaction.update(
                 reference,
-                {"credits": current_credits + signed_amount},
+                {"credits": new_credits},
             )
             transaction_reference = reference.collection("transactions").document()
             transaction.create(
                 transaction_reference,
                 self._transaction_document(signed_amount, reason),
             )
+            return new_credits
 
         try:
             transaction = self._db.transaction()
-            modify(transaction, user_reference, signed_amount)
+            new_credits = modify(transaction, user_reference, signed_amount)
         except (GoogleAPICallError, RetryError, GoogleAuthError):
             raise ProfileUnavailableError() from None
+        self._publish_to_leaderboard(user.uid, credits=new_credits)
 
     def add_credits(
         self,
@@ -210,33 +233,35 @@ class UserService:
         user_reference = self._db.collection("users").document(user.uid)
 
         @firestore.transactional
-        def record(transaction, reference) -> None:
+        def record(transaction, reference) -> tuple[float, int]:
             snapshot = reference.get(transaction=transaction)
             if not snapshot.exists:
                 raise ProfileUnavailableError()
             data = snapshot.to_dict() or {}
-            updates: dict[str, object] = {
-                "stats.flashcards": self._build_updated_flashcard_stats(
-                    data,
-                    verdict=verdict,
-                    score=score,
-                    credits_received=credits_received,
-                )
-            }
+            flashcard_stats = self._build_updated_flashcard_stats(
+                data,
+                verdict=verdict,
+                score=score,
+                credits_received=credits_received,
+            )
+            updates: dict[str, object] = {"stats.flashcards": flashcard_stats}
+            new_credits = data.get("credits", 0)
             if credits_received > 0:
-                current_credits = data.get("credits", 0)
-                updates["credits"] = current_credits + float(credits_received)
+                new_credits = new_credits + float(credits_received)
+                updates["credits"] = new_credits
                 transaction.create(
                     reference.collection("transactions").document(),
                     self._transaction_document(float(credits_received), reason),
                 )
             transaction.update(reference, updates)
+            return new_credits, flashcard_stats["correct"]
 
         try:
             transaction = self._db.transaction()
-            record(transaction, user_reference)
+            new_credits, new_correct = record(transaction, user_reference)
         except (GoogleAPICallError, RetryError, GoogleAuthError):
             raise ProfileUnavailableError() from None
+        self._publish_to_leaderboard(user.uid, credits=new_credits, correct=new_correct)
 
     def settle_game_wager(
         self,
@@ -287,9 +312,11 @@ class UserService:
 
         try:
             transaction = self._db.transaction()
-            return settle(transaction, user_reference)
+            new_credits = settle(transaction, user_reference)
         except (GoogleAPICallError, RetryError, GoogleAuthError):
             raise ProfileUnavailableError() from None
+        self._publish_to_leaderboard(user.uid, credits=new_credits)
+        return new_credits
 
     def deduct_game_wager(
         self,
@@ -349,9 +376,11 @@ class UserService:
 
         try:
             transaction = self._db.transaction()
-            return credit(transaction, user_reference)
+            new_credits = credit(transaction, user_reference)
         except (GoogleAPICallError, RetryError, GoogleAuthError):
             raise ProfileUnavailableError() from None
+        self._publish_to_leaderboard(user.uid, credits=new_credits)
+        return new_credits
 
     def record_game_result(
         self,
@@ -499,6 +528,8 @@ class UserService:
                 reference.update({"display_name": token_display_name})
             except (GoogleAPICallError, RetryError, GoogleAuthError) as exc:
                 logger.warning("Failed to backfill display_name for user %s: %s", user.uid, exc)
+            else:
+                self._publish_to_leaderboard(user.uid, display_name=token_display_name)
 
         return CurrentUserResponse(**user.model_dump(), profile=profile)
 
@@ -516,6 +547,7 @@ class UserService:
                 reference.create(initial_doc)
             except AlreadyExists:
                 raise ProfileAlreadyExistsError() from None
+            self._publish_to_leaderboard(user.uid, credits=0, display_name=display_name)
             snapshot = reference.get()
             if not snapshot.exists:
                 raise ProfileUnavailableError()
