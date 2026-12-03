@@ -1,16 +1,19 @@
+import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { finalize } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { CurrentUser, CurrentUserService } from '../../services/current-user.service';
 import { FirebaseAuthService } from '../../services/firebase-auth.service';
+import { UserStatsResponse, UserStatsService } from '../../services/user-stats.service';
+import { GAME_DEFINITIONS } from '../game-section/game-section';
 import { LearningSection } from '../learning-section/learning-section';
-import { UserStatsService, UserStatsResponse } from '../../services/user-stats.service';
 
 @Component({
-  imports: [],
+  imports: [DecimalPipe],
   selector: 'dashboard',
   styleUrl: './dashboard.css',
   templateUrl: './dashboard.html',
@@ -22,17 +25,36 @@ export class Dashboard implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
 
+  /**
+   * Wspólny słownik komunikatów błędów HTTP dla żądań w widoku Dashboard.
+   * UWAGA (dla osoby lub agenta implementującego widok listy transakcji):
+   * Korzystaj z tego słownika (oraz metody `getApiErrorMessage`) także przy obsłudze błędów
+   * pobierania transakcji i w razie potrzeby rozbuduj go o dodatkowe kody HTTP zwracane przez ten endpoint.
+   */
+  protected readonly apiErrorMessages: Record<number, string> = {
+    0: 'Nie można połączyć się z serwerem',
+    401: 'Sesja wygasła lub jest nieprawidłowa. Zaloguj się ponownie.',
+    403: 'Potwierdź adres e-mail przed otwarciem konta.',
+    404: 'Nie znaleziono żądanego zasobu API.',
+    503: 'Błąd połączenia z serwerem',
+  };
+
+  readonly games = GAME_DEFINITIONS;
+
   readonly user = signal<CurrentUser | null>(null);
   readonly userStats = signal<UserStatsResponse | null>(null);
 
-  readonly error = signal('');
-  readonly loading = signal(false);
+  readonly profileLoading = signal(false);
+  readonly profileError = signal('');
+
+  readonly statsLoading = signal(false);
+  readonly statsError = signal('');
+
   readonly tokenMessage = signal('');
   readonly development = !environment.production;
 
   ngOnInit(): void {
     this.loadProfile();
-    this.loadStats();
   }
 
   returnToFlashcards(): void {
@@ -41,64 +63,61 @@ export class Dashboard implements OnInit {
   }
 
   loadProfile(): void {
-    if (this.loading()) return;
-    this.loading.set(true);
-    this.error.set('');
+    if (this.profileLoading()) return;
+    this.profileLoading.set(true);
+    this.profileError.set('');
     this.user.set(null);
+    this.userStats.set(null);
+    this.statsError.set('');
+
     this.users
       .getMe()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.profileLoading.set(false)),
+      )
       .subscribe({
         next: (user) => {
           this.user.set(user);
-          this.loading.set(false);
+          this.loadStats();
         },
         error: (error: HttpErrorResponse) => {
-          const messages: Record<number, string> = {
-            0: 'Nie można połączyć się z API. Sprawdź serwer i ustawienia CORS.',
-            401: 'Sesja wygasła lub jest nieprawidłowa. Zaloguj się ponownie.',
-            403: 'Potwierdź adres e-mail przed otwarciem konta.',
-            503: 'Usługi Firebase na backendzie są niedostępne. Sprawdź konfigurację serwera.',
-          };
-          this.error.set(
-            messages[error.status] ?? 'Nie udało się pobrać profilu. Spróbuj ponownie.',
+          this.profileError.set(
+            this.getApiErrorMessage(error, 'Nie udało się pobrać profilu. Spróbuj ponownie.'),
           );
-          this.loading.set(false);
         },
       });
   }
 
   loadStats(): void {
-    if (this.loading()) return;
-    this.loading.set(true);
-    this.error.set('');
+    if (this.statsLoading()) return;
+    this.statsLoading.set(true);
+    this.statsError.set('');
     this.userStats.set(null);
 
-    this.stats.getUserStats().subscribe(
-      {
+    this.stats
+      .getUserStats()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.statsLoading.set(false)),
+      )
+      .subscribe({
         next: (stats) => {
           this.userStats.set(stats);
-          this.loading.set(false);
         },
-        error: (err: HttpErrorResponse) => {
-          let message = 'Nie udało się pobrać statystyk użytkownika. Spróbuj ponownie.';
-          switch (err?.status) {
-            case 401:
-              message = 'Sesja wygasła lub jest nieprawidłowa. Zaloguj się ponownie.';
-              break;
-            case 403:
-              message = 'Wymagane potwierdzenie adresu e-mail.';
-              break;
-            case 503:
-              message =
-                'Błąd serwera. Spróbuj ponownie później.';
-              break;
-          }
-          this.error.set(message);
-          this.loading.set(false);
-        }
-      }
-    );
+        error: (error: HttpErrorResponse) => {
+          this.statsError.set(
+            this.getApiErrorMessage(
+              error,
+              'Nie udało się pobrać statystyk użytkownika. Spróbuj ponownie.',
+            ),
+          );
+        },
+      });
+  }
+
+  protected getApiErrorMessage(error: HttpErrorResponse, fallbackMessage: string): string {
+    return this.apiErrorMessages[error?.status] ?? fallbackMessage;
   }
 
   async copyToken(): Promise<void> {
