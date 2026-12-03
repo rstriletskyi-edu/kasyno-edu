@@ -1,0 +1,67 @@
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 128 128"
+  width="128"
+  height="128"
+>
+  <!-- Bell body -->
+  <path
+    d="M64 16
+       C43 16 32 32 32 54
+       C32 75 25 85 17 94
+       H111
+       C103 85 96 75 96 54
+       C96 32 85 16 64 16 Z"
+    fill="#F5B82E"
+    stroke="#8A4B08"
+    stroke-width="5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Bell rim -->
+  <path
+    d="M17 94
+       Q64 106 111 94
+       L115 101
+       Q64 115 13 101 Z"
+    fill="#E89B16"
+    stroke="#8A4B08"
+    stroke-width="4"
+    stroke-linejoin="round"
+  />
+
+  <!-- Top loop -->
+  <path
+    d="M55 16
+       C55 7 73 7 73 16"
+    fill="none"
+    stroke="#8A4B08"
+    stroke-width="5"
+    stroke-linecap="round"
+  />
+
+  <!-- Clapper -->
+  <path
+    d="M64 103 V110"
+    stroke="#8A4B08"
+    stroke-width="5"
+  />
+  <circle
+    cx="64"
+    cy="115"
+    r="7"
+    fill="#D98212"
+    stroke="#8A4B08"
+    stroke-width="3"
+  />
+
+  <!-- Highlight -->
+  <path
+    d="M43 36 C39 46 40 61 36 70"
+    fill="none"
+    stroke="#FFE28A"
+    stroke-width="5"
+    stroke-linecap="round"
+  />
+</svg>

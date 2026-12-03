@@ -1,1 +1,113 @@
-<p>slots works!</p>
+<section class="slots-card">
+  <h1>Sloty</h1>
+
+  @if (loadingConfig()) {
+    <p class="status">Ładowanie konfiguracji…</p>
+  }
+
+  @if (configError()) {
+    <p class="message error">{{ configError() }}</p>
+  }
+
+  @if (config(); as game) {
+    <div class="balance">
+      <span>Saldo</span>
+      <strong>{{ balance() === null ? '—' : balance() }}</strong>
+    </div>
+
+    <div class="reels">
+      @for (reel of reels(); track $index) {
+        <div class="reel">
+          <div class="reel-window">
+            <div class="reel-strip" [class.is-rolling]="reelRolling()[$index]">
+              @for (symbol of reelStrips()[$index]; track $index) {
+                <span class="reel-symbol">
+                  <img [src]="symbolIcon(symbol)" [alt]="symbol" class="symbol-icon" />
+                </span>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <label class="bet-control" for="betAmount">
+      Zakład
+      <input
+        id="betAmount"
+        type="number"
+        name="betAmount"
+        [ngModel]="betAmount()"
+        (ngModelChange)="betAmount.set($event)"
+        [min]="game.min_bet_amount"
+        [max]="game.max_bet_amount"
+        step="1"
+        [disabled]="spinning()"
+      />
+    </label>
+
+    <p class="limits">Min. {{ game.min_bet_amount }} · Maks. {{ game.max_bet_amount }}</p>
+
+    @if (!betIsValid) {
+      <p class="message error">Podaj całkowity zakład w dozwolonym zakresie.</p>
+    }
+
+    <button type="button" class="spin-button" [disabled]="!canSpin" (click)="spin()">
+      {{ spinning() ? 'Kręcenie…' : 'SPIN' }}
+    </button>
+
+    @if (errorMessage()) {
+      <p class="message error">{{ errorMessage() }}</p>
+    }
+
+    @if (result(); as spinResult) {
+      <section class="result">
+        <h2>{{ spinResult.won ? 'Wygrana!' : 'Brak wygranej' }}</h2>
+
+        <p>
+          Wypłata:
+          <strong>{{ spinResult.payout }}</strong>
+        </p>
+
+        <p>
+          Wynik netto:
+          <strong>{{ spinResult.net_profit }}</strong>
+        </p>
+
+        @if (spinResult.matched_combination; as combination) {
+          <p>
+            Kombinacja:
+            <strong>{{ combination.name }}</strong>
+          </p>
+        }
+      </section>
+    }
+
+    <section class="paytable">
+      <h2>Tabela wypłat</h2>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Kombinacja</th>
+            <th>Liczba</th>
+            <th>Mnożnik</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (entry of game.paytable; track $index) {
+            <tr>
+              <td>{{ entry.name }}</td>
+              <td>{{ entry.count }}</td>
+              <td>{{ entry.multiplier }}×</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    @if (game.rtp !== null) {
+      <p class="rtp">Teoretyczny RTP: {{ (game.rtp * 100).toFixed(2) }}%</p>
+    }
+  }
+</section>
