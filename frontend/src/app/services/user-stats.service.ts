@@ -54,6 +54,6 @@ export class UserStatsService {
   private readonly http = inject(HttpClient);
 
   getUserStats(): Observable<UserStatsResponse> {
-    return this.http.get<UserStatsResponse>(`${environment.apiUrl}/user/me/stats`);
+    return this.http.get<UserStatsResponse>(`${environment.apiUrl}/users/me/stats`);
   }
 }
