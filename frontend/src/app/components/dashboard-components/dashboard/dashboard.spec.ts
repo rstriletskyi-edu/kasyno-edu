@@ -1,14 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { environment } from '../../../environments/environment';
-import { CurrentUser, CurrentUserService } from '../../services/current-user.service';
-import { FirebaseAuthService } from '../../services/firebase-auth.service';
-import { UserStatsResponse, UserStatsService } from '../../services/user-stats.service';
-import { FLASHCARD_STATE_STORAGE_KEY } from '../learning-section/display-cards/display-cards';
+import { environment } from '../../../../environments/environment';
+import { CurrentUser, CurrentUserService } from '../../../services/current-user.service';
+import { FirebaseAuthService } from '../../../services/firebase-auth.service';
+import { UserStatsResponse, UserStatsService } from '../../../services/user-stats.service';
+import { FLASHCARD_STATE_STORAGE_KEY } from '../../learning-section/display-cards/display-cards';
+import { UserStats } from '../user-stats/user-stats';
 import { Dashboard } from './dashboard';
 
 describe('Dashboard', () => {
@@ -95,36 +97,30 @@ describe('Dashboard', () => {
 
     fixture = TestBed.createComponent(Dashboard);
     component = fixture.componentInstance;
+    fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
   });
 
   afterEach(() => {
     environment.production = originalProduction;
   });
 
-  it('shows user identity, balance, dev UID and loads stats with positive/negative credit styling', () => {
+  it('renders general info, transactions-history and cascades user() into user-stats', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Learner');
     expect(text).toContain('250');
     expect(text).toContain('verified-uid');
+    expect(fixture.nativeElement.querySelector('transactions-history')).not.toBeNull();
     expect(getUserStats).toHaveBeenCalledTimes(1);
     expect(text).toContain('75.00');
     expect(text).toContain('66.67%');
     expect(text).toContain('Ruletka');
     expect(text).toContain('Sloty');
     expect(text).toContain('Blackjack');
-
-    expect(fixture.nativeElement.querySelector('.net-pill--negative')?.textContent).toContain(
-      '-10',
-    );
-    expect(fixture.nativeElement.querySelector('.net-pill--positive')?.textContent).toContain(
-      '+20',
-    );
-    expect(fixture.nativeElement.querySelector('.credits-negative')?.textContent).toContain('-10');
-    expect(fixture.nativeElement.querySelector('.credits-positive')?.textContent).toContain('+20');
   });
 
-  it('waits for user() emission before requesting user stats and displays spinner while loading', async () => {
+  it('waits for user() emission before user-stats requests statistics', async () => {
     const profileSubject = new Subject<CurrentUser>();
     const statsSubject = new Subject<UserStatsResponse>();
     getMe.mockReset().mockReturnValue(profileSubject.asObservable());
@@ -152,11 +148,12 @@ describe('Dashboard', () => {
     expect(delayedFixture.nativeElement.textContent).toContain('Średni wynik oceny');
   });
 
-  it('shows a backend configuration error for profile without fetching stats and permits retry', async () => {
+  it('shows profile configuration error without fetching stats and permits retry', async () => {
     getUserStats.mockClear();
     getMe.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
 
     component.loadProfile();
+    fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -165,6 +162,7 @@ describe('Dashboard', () => {
 
     getMe.mockReturnValueOnce(of(profile));
     component.loadProfile();
+    fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -173,26 +171,27 @@ describe('Dashboard', () => {
     expect(getUserStats).toHaveBeenCalledTimes(1);
   });
 
-  it('handles stats error independently using shared error dictionary and retries only stats', async () => {
+  it('retries stats inside user-stats independently without reloading profile', async () => {
     getMe.mockClear();
-    getUserStats.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    const userStatsComponent = fixture.debugElement.query(By.directive(UserStats))
+      .componentInstance as UserStats;
 
-    component.loadStats();
+    getUserStats.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    userStatsComponent.loadStats();
+    fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Learner');
-    expect(fixture.nativeElement.textContent).toContain('konfigurację serwera');
-    expect(component.statsError()).toContain('konfigurację serwera');
+    expect(userStatsComponent.statsError()).toContain('konfigurację serwera');
     expect(getMe).not.toHaveBeenCalled();
 
     getUserStats.mockReturnValueOnce(of(mockStats));
-    component.loadStats();
+    userStatsComponent.loadStats();
+    fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(component.statsError()).toBe('');
-    expect(fixture.nativeElement.textContent).toContain('Ścisła skuteczność');
+    expect(userStatsComponent.statsError()).toBe('');
     expect(getMe).not.toHaveBeenCalled();
   });
 
@@ -216,6 +215,7 @@ describe('Dashboard', () => {
   it('hides and disables the dev tools helper (UID and token copy) in production', async () => {
     environment.production = true;
     const productionFixture = TestBed.createComponent(Dashboard);
+    productionFixture.detectChanges();
     await productionFixture.whenStable();
     await productionFixture.componentInstance.copyToken();
 
