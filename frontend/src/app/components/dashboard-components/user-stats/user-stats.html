@@ -15,12 +15,7 @@
   } @else if (statsError()) {
     <div class="error-banner" role="alert">
       <p>{{ statsError() }}</p>
-      <button
-        type="button"
-        class="retry-button"
-        (click)="loadStats()"
-        [disabled]="statsLoading()"
-      >
+      <button type="button" class="retry-button" (click)="loadStats()" [disabled]="statsLoading()">
         Spróbuj ponownie
       </button>
     </div>
@@ -99,7 +94,8 @@
               >
                 <span class="metric-label">Zdobyte żetony z nauki</span>
                 <strong class="metric-value">
-                  {{ flashcardStats.credits_earned > 0 ? '+' : '' }}{{ flashcardStats.credits_earned | number: '1.0-0' }} 🪙
+                  {{ flashcardStats.credits_earned > 0 ? '+' : ''
+                  }}{{ flashcardStats.credits_earned | number: '1.0-0' }} 🪙
                 </strong>
               </div>
             </div>
@@ -144,10 +140,7 @@
                 <span class="metric-label">Postawiono łącznie</span>
                 <strong class="metric-value">{{ gameStats.total_wagered }} 🪙</strong>
               </div>
-              <div
-                class="metric-tile"
-                [class.metric-tile--success]="gameStats.total_payout > 0"
-              >
+              <div class="metric-tile" [class.metric-tile--success]="gameStats.total_payout > 0">
                 <span class="metric-label">Wypłacono łącznie</span>
                 <strong class="metric-value">
                   {{ gameStats.total_payout > 0 ? '+' : '' }}{{ gameStats.total_payout }} 🪙
@@ -157,10 +150,7 @@
                 <span class="metric-label">Najwyższy zakład</span>
                 <strong class="metric-value">{{ gameStats.biggest_bet }} 🪙</strong>
               </div>
-              <div
-                class="metric-tile"
-                [class.metric-tile--success]="gameStats.biggest_win > 0"
-              >
+              <div class="metric-tile" [class.metric-tile--success]="gameStats.biggest_win > 0">
                 <span class="metric-label">Najwyższa wygrana</span>
                 <strong class="metric-value">
                   {{ gameStats.biggest_win > 0 ? '+' : '' }}{{ gameStats.biggest_win }} 🪙
