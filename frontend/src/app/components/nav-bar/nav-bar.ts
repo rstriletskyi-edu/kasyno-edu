@@ -1,5 +1,7 @@
-import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { CurrentUserService } from '../../services/current-user.service';
 import { FirebaseAuthService } from '../../services/firebase-auth.service';
 import { SessionStorageService } from '../../services/session-storage.service';
@@ -21,6 +23,17 @@ export class NavBar implements OnInit {
   private readonly sessionStorageService = inject(SessionStorageService);
   private readonly users = inject(CurrentUserService);
 
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  readonly isDashboardRoute = computed(
+    () => this.currentUrl().split('?')[0].split('#')[0] === '/dashboard',
+  );
   readonly credits = this.users.credits;
   readonly isLoggingOut = signal(false);
   readonly logoutError = signal('');
