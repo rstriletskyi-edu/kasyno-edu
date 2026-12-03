@@ -147,6 +147,9 @@
 
   <div class="button-wrapper">
     <button class="return-button" type="button" (click)="returnToMenu()">Powrót do menu</button>
+    <button class="browse-button" type="button" (click)="showBrowserEvent.emit()">
+      Przeglądaj fiszki
+    </button>
 
     @if (loadError()) {
       <button class="submit-button" type="button" (click)="retryLoadFlashcard()">

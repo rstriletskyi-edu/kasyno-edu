@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -9,6 +9,14 @@ export interface Flashcard {
   question: string;
   expected_answer: string;
   category: string;
+}
+
+export interface PaginatedFlashcards {
+  items: Flashcard[];
+  page: number;
+  page_size: number;
+  total: number;
+  total_pages: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -23,5 +31,10 @@ export class FlashcardsService {
 
   getConcreteFlashcard(flashcardId: string): Observable<Flashcard> {
     return this.http.get<Flashcard>(`${environment.apiUrl}/flashcards/${flashcardId}`);
+  }
+
+  getFlashcards(page: number, pageSize: number): Observable<PaginatedFlashcards> {
+    const params = new HttpParams().set('page', page).set('page_size', pageSize);
+    return this.http.get<PaginatedFlashcards>(`${environment.apiUrl}/flashcards`, { params });
   }
 }
