@@ -1,0 +1,38 @@
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 128 128"
+  width="128"
+  height="128"
+>
+  <!-- Cherry stems -->
+  <path
+    d="M64 54 C65 30 85 15 100 12"
+    stroke="#39834A"
+    stroke-width="6"
+    fill="none"
+    stroke-linecap="round"
+  />
+
+  <path
+    d="M64 54 C45 30 30 35 25 25"
+    stroke="#39834A"
+    stroke-width="6"
+    fill="none"
+    stroke-linecap="round"
+  />
+
+  <!-- Cherry leaves -->
+  <path
+    d="M75 25 C95 0 120 12 105 35 C95 42 82 35 75 25"
+    fill="#62B85A"
+  />
+
+  <!-- Cherry fruits -->
+  <circle cx="45" cy="82" r="27" fill="#E53935"/>
+  <circle cx="85" cy="82" r="27" fill="#C62828"/>
+
+  <!-- Highlights -->
+  <ellipse cx="35" cy="72" rx="7" ry="11" fill="#FF8A80"/>
+  <ellipse cx="75" cy="72" rx="7" ry="11" fill="#FF8A80"/>
+</svg>

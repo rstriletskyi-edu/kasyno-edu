@@ -1,0 +1,24 @@
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 128 128"
+  width="128"
+  height="128"
+>
+
+<path
+  d="
+    M 104 24
+    L 24 24
+    L 24 48
+    C 24 48, 72 36, 84 40
+    C 84 40, 36 86, 48 114
+    L 64 114 
+    C 96 114, 60 86, 104 40
+    Z
+  "
+  fill="#bb1b06"
+  stroke="#ffd900"
+  stroke-width="6"
+  />
+</svg>

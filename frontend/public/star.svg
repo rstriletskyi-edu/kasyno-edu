@@ -1,0 +1,27 @@
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 128 128"
+  width="128"
+  height="128"
+>
+
+<path
+  d="
+    M 64 10
+    L 76 50
+    L 120 50
+    L 82 74
+    L 94 114
+    L 64 90
+    L 34 114
+    L 46 74
+    L 8 50
+    L 52 50
+    Z
+  "
+  fill="#F4D03F"
+  stroke="#E0B90F"
+  stroke-width="6"
+/>
+</svg>
