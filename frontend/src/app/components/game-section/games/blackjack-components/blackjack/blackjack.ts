@@ -25,6 +25,9 @@ export class Blackjack implements OnInit {
   readonly loading = signal(false);
   readonly errorMessage = signal('');
   readonly stake = signal<number>(10);
+  readonly exitPromptOpen = signal(false);
+  private exitAfterConfirmation: (() => void) | null = null;
+  private onStayCallback: (() => void) | null = null;
 
   ngOnInit(): void {
     this.users
@@ -68,7 +71,49 @@ export class Blackjack implements OnInit {
     }
   }
 
-  private sendAction(request: Observable<BlackjackGameResponse>): void {
+  requestExit(onExited?: () => void, onStayed?: () => void): boolean {
+    const game = this.game();
+    if (!game || game.status !== 'in_progress') {
+      onExited?.();
+      return true;
+    }
+    if (this.loading()) {
+      return false;
+    }
+
+    this.exitAfterConfirmation = onExited ?? null;
+    this.onStayCallback = onStayed ?? null;
+    this.exitPromptOpen.set(true);
+    return false;
+  }
+
+  stayInGame(): void {
+    this.exitPromptOpen.set(false);
+    this.exitAfterConfirmation = null;
+    this.onStayCallback?.();
+    this.onStayCallback = null;
+  }
+
+  confirmExit(): void {
+    const game = this.game();
+    if (!game || game.status !== 'in_progress' || this.loading()) {
+      this.exitPromptOpen.set(false);
+      return;
+    }
+
+    const onExited = this.exitAfterConfirmation;
+    this.exitPromptOpen.set(false);
+    this.exitAfterConfirmation = null;
+    const onStayed = this.onStayCallback;
+    this.onStayCallback = null;
+    this.sendAction(this.client.exit(game.game_id), onExited ?? undefined, onStayed ?? undefined);
+  }
+
+  private sendAction(
+    request: Observable<BlackjackGameResponse>,
+    onCompleted?: () => void,
+    onErrorCompleted?: () => void,
+  ): void {
     this.loading.set(true);
     this.errorMessage.set('');
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -77,10 +122,12 @@ export class Blackjack implements OnInit {
         this.balance.set(game.new_balance);
         this.users.credits.set(game.new_balance);
         this.loading.set(false);
+        onCompleted?.();
       },
       error: (error: HttpErrorResponse) => {
         this.errorMessage.set(this.errorFor(error));
         this.loading.set(false);
+        onErrorCompleted?.();
       },
     });
   }
@@ -168,6 +215,7 @@ export class Blackjack implements OnInit {
       player_bust: 'Przekroczenie',
       dealer_bust: 'Krupier przekroczył 21',
       push: 'Remis',
+      forfeited: 'Runda poddana',
     };
     return this.outcome ? (labels[this.outcome] ?? this.outcome) : '';
   }
