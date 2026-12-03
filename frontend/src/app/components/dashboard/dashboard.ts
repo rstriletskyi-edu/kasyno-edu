@@ -7,6 +7,7 @@ import { environment } from '../../../environments/environment';
 import { CurrentUser, CurrentUserService } from '../../services/current-user.service';
 import { FirebaseAuthService } from '../../services/firebase-auth.service';
 import { LearningSection } from '../learning-section/learning-section';
+import { UserStatsService, UserStatsResponse } from '../../services/user-stats.service';
 
 @Component({
   imports: [],
@@ -15,12 +16,15 @@ import { LearningSection } from '../learning-section/learning-section';
   templateUrl: './dashboard.html',
 })
 export class Dashboard implements OnInit {
-  private readonly users = inject(CurrentUserService);
   private readonly auth = inject(FirebaseAuthService);
+  private readonly users = inject(CurrentUserService);
+  private readonly stats = inject(UserStatsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
 
   readonly user = signal<CurrentUser | null>(null);
+  readonly userStats = signal<UserStatsResponse | null>(null);
+
   readonly error = signal('');
   readonly loading = signal(false);
   readonly tokenMessage = signal('');
@@ -28,6 +32,7 @@ export class Dashboard implements OnInit {
 
   ngOnInit(): void {
     this.loadProfile();
+    this.loadStats();
   }
 
   returnToFlashcards(): void {
@@ -61,6 +66,39 @@ export class Dashboard implements OnInit {
           this.loading.set(false);
         },
       });
+  }
+
+  loadStats(): void {
+    if (this.loading()) return;
+    this.loading.set(true);
+    this.error.set('');
+    this.userStats.set(null);
+
+    this.stats.getUserStats().subscribe(
+      {
+        next: (stats) => {
+          this.userStats.set(stats);
+          this.loading.set(false);
+        },
+        error: (err: HttpErrorResponse) => {
+          let message = 'Nie udało się pobrać statystyk użytkownika. Spróbuj ponownie.';
+          switch (err?.status) {
+            case 401:
+              message = 'Sesja wygasła lub jest nieprawidłowa. Zaloguj się ponownie.';
+              break;
+            case 403:
+              message = 'Wymagane potwierdzenie adresu e-mail.';
+              break;
+            case 503:
+              message =
+                'Błąd serwera. Spróbuj ponownie później.';
+              break;
+          }
+          this.error.set(message);
+          this.loading.set(false);
+        }
+      }
+    );
   }
 
   async copyToken(): Promise<void> {
