@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FirebaseAuthService } from '../../services/firebase-auth.service';
+import { GameType as StatsGameKey } from '../../services/user-stats.service';
 import { GameType, GameWindow } from './game-window/game-window';
 
 export interface GameOption {
@@ -7,6 +8,16 @@ export interface GameOption {
   name: string;
   icon: string;
 }
+
+export interface GameDefinition extends GameOption {
+  statsKey: StatsGameKey;
+}
+
+export const GAME_DEFINITIONS: readonly GameDefinition[] = [
+  { id: 'blackjack', statsKey: StatsGameKey.BLACKJACK, name: 'Blackjack', icon: '🃏' },
+  { id: 'roulette', statsKey: StatsGameKey.RULETA, name: 'Ruletka', icon: '🎡' },
+  { id: 'slots', statsKey: StatsGameKey.SLOTS, name: 'Sloty', icon: '🎰' },
+];
 
 @Component({
   imports: [GameWindow],
@@ -23,11 +34,7 @@ export class GameSection {
   protected readonly error = signal<boolean>(false);
   protected readonly errorMessage = signal<string>('');
 
-  protected readonly games: GameOption[] = [
-    { id: 'blackjack', name: 'Blackjack', icon: '🃏' },
-    { id: 'roulette', name: 'Ruletka', icon: '🎡' },
-    { id: 'slots', name: 'Sloty', icon: '🎰' },
-  ];
+  protected readonly games: readonly GameDefinition[] = GAME_DEFINITIONS;
 
   toggleDropdown(): void {
     this.dropdownOpen.update((open) => !open);
