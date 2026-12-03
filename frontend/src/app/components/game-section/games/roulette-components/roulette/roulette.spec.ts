@@ -1,56 +1,84 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of, Subject, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import { CurrentUserService } from '../../../../../services/current-user.service';
+import {
+  RouletteClient,
+  RuletaSpinResponse,
+} from '../../../../../services/games-clients/roulette-client';
 import { Roulette } from './roulette';
+
+const ROUND_RESULT: RuletaSpinResponse = {
+  winning_number: 0,
+  color: 'green',
+  total_bet: 10,
+  total_payout: 0,
+  net_profit: -10,
+  new_balance: 490,
+  bets: [
+    {
+      bet_type: 'straight',
+      numbers: [7],
+      selection: null,
+      amount: 10,
+      won: false,
+      payout: 0,
+    },
+  ],
+};
 
 describe('Roulette', () => {
   let fixture: ComponentFixture<Roulette>;
+  let spinResponse: Subject<RuletaSpinResponse>;
+  let client: { spin: ReturnType<typeof vi.fn> };
+  let users: { getMe: ReturnType<typeof vi.fn>; credits: { set: ReturnType<typeof vi.fn> } };
 
   beforeEach(async () => {
+    spinResponse = new Subject<RuletaSpinResponse>();
+    client = { spin: vi.fn().mockReturnValue(spinResponse.asObservable()) };
+    users = {
+      getMe: vi.fn().mockReturnValue(of({ profile: { credits: 500 } })),
+      credits: { set: vi.fn() },
+    };
+
     await TestBed.configureTestingModule({
       imports: [Roulette],
+      providers: [
+        { provide: RouletteClient, useValue: client },
+        { provide: CurrentUserService, useValue: users },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Roulette);
+    fixture.detectChanges();
     await fixture.whenStable();
   });
 
-  it('should create', () => {
-    expect(fixture.componentInstance).toBeTruthy();
+  it('loads the account balance', () => {
+    expect(users.getMe).toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.balance').textContent).toContain('500');
   });
 
-  it('emits the selected number bet without calling a backend', () => {
-    const requestedBets: unknown[] = [];
-    fixture.componentInstance.spinRequested.subscribe((bet) => requestedBets.push(bet));
-    fixture.detectChanges();
-
+  it('submits the selected number bet to the backend', () => {
     fixture.nativeElement.querySelector('.spin-button').click();
 
-    expect(requestedBets).toEqual([
-      {
-        bet_type: 'straight',
-        numbers: [7],
-        amount: 10,
-      },
-    ]);
+    expect(client.spin).toHaveBeenCalledWith({
+      bets: [{ bet_type: 'straight', numbers: [7], amount: 10 }],
+    });
   });
 
-  it('emits the selected outside bet', () => {
-    const requestedBets: unknown[] = [];
-    fixture.componentInstance.spinRequested.subscribe((bet) => requestedBets.push(bet));
-    fixture.detectChanges();
-
+  it('submits the selected outside bet', () => {
     fixture.nativeElement.querySelectorAll('.bet-mode button')[1].click();
     fixture.detectChanges();
     fixture.nativeElement.querySelector('.black-bet').click();
     fixture.nativeElement.querySelector('.spin-button').click();
 
-    expect(requestedBets).toEqual([{ bet_type: 'black', amount: 10 }]);
+    expect(client.spin).toHaveBeenCalledWith({ bets: [{ bet_type: 'black', amount: 10 }] });
   });
 
-  it('emits a selected dozen with its selection and stake', () => {
-    const requestedBets: unknown[] = [];
-    fixture.componentInstance.spinRequested.subscribe((bet) => requestedBets.push(bet));
-    fixture.detectChanges();
-
+  it('submits a dozen with its selection and stake', () => {
     fixture.nativeElement.querySelectorAll('.bet-mode button')[1].click();
     fixture.detectChanges();
     fixture.nativeElement.querySelectorAll('.outside-bets button')[6].click();
@@ -59,53 +87,82 @@ describe('Roulette', () => {
     fixture.nativeElement.querySelectorAll('.quick-stakes button')[3].click();
     fixture.nativeElement.querySelector('.spin-button').click();
 
-    expect(requestedBets).toEqual([{ bet_type: 'dozen', amount: 25, selection: 2 }]);
-  });
-
-  it('ends the visual spin and explains that a round result needs backend integration', () => {
-    fixture.detectChanges();
-
-    fixture.nativeElement.querySelector('.spin-button').click();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Wheel is spinning');
-
-    const wheel = fixture.nativeElement.querySelector('.wheel-face');
-    const transitionEnd = new Event('transitionend', { bubbles: true });
-    Object.defineProperty(transitionEnd, 'propertyName', { value: 'transform' });
-    wheel.dispatchEvent(transitionEnd);
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent).toContain('View-only demo');
-    expect(fixture.nativeElement.textContent).toContain('backend integration is needed');
-    expect(fixture.nativeElement.querySelector('.spin-button').disabled).toBe(false);
-  });
-
-  it('renders the supplied round values without recalculating them', () => {
-    fixture.componentRef.setInput('roundResult', {
-      winning_number: 0,
-      color: 'green',
-      total_bet: 10,
-      total_payout: 23,
-      net_profit: -7,
-      new_balance: 493,
-      bets: [
-        {
-          bet_type: 'straight',
-          numbers: [7],
-          selection: null,
-          amount: 10,
-          won: false,
-          payout: 0,
-        },
-      ],
+    expect(client.spin).toHaveBeenCalledWith({
+      bets: [{ bet_type: 'dozen', amount: 25, selection: 2 }],
     });
+  });
+
+  it('displays the backend result and updates the shared account balance', async () => {
+    fixture.nativeElement.querySelector('.spin-button').click();
+    spinResponse.next(ROUND_RESULT);
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('0');
     expect(text).toContain('green');
     expect(text).toContain('You lost');
-    expect(text).toContain('23 credits');
-    expect(text).toContain('493 credits');
+    expect(text).toContain('490 credits');
+    expect(users.credits.set).toHaveBeenCalledWith(490);
+  });
+
+  it('aligns the backend winning number under the fixed pointer', async () => {
+    const winningNumber = 25;
+    const pocketOrder = [
+      0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20,
+      14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26,
+    ];
+    const pocketIndex = pocketOrder.indexOf(winningNumber);
+    const pocketCenterAngle = -90 + (pocketIndex + 0.5) * (360 / pocketOrder.length);
+    const expectedRotation = (((-90 - pocketCenterAngle) % 360) + 360) % 360;
+
+    fixture.nativeElement.querySelector('.spin-button').click();
+    spinResponse.next({ ...ROUND_RESULT, winning_number: winningNumber, color: 'red' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const wheel = fixture.nativeElement.querySelector('.wheel-face') as SVGElement;
+    const actualRotation = Number(wheel.style.transform.match(/rotate\(([-\d.]+)deg\)/)?.[1]) % 360;
+    const normalizedRotation = (actualRotation + 360) % 360;
+
+    expect(normalizedRotation).toBeCloseTo(expectedRotation, 5);
+  });
+
+  it('shows backend errors and lets the wheel finish before retrying', () => {
+    client.spin.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('.spin-button').click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Masz za mało żetonów');
+    expect(fixture.nativeElement.querySelector('.spin-button').disabled).toBe(true);
+
+    fixture.nativeElement
+      .querySelector('.wheel-face')
+      .dispatchEvent(createTransformTransitionEnd());
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.spin-button').disabled).toBe(false);
+  });
+
+  it('keeps waiting for the server if the wheel animation ends first', () => {
+    fixture.nativeElement.querySelector('.spin-button').click();
+    fixture.detectChanges();
+    fixture.nativeElement
+      .querySelector('.wheel-face')
+      .dispatchEvent(createTransformTransitionEnd());
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Waiting for the server result');
+    expect(fixture.nativeElement.querySelector('.spin-button').disabled).toBe(true);
   });
 });
+
+function createTransformTransitionEnd(): TransitionEvent {
+  const event = new Event('transitionend', { bubbles: true }) as TransitionEvent;
+  Object.defineProperty(event, 'propertyName', { value: 'transform' });
+  return event;
+}
