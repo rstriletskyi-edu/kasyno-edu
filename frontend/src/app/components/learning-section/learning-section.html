@@ -22,6 +22,7 @@
         <display-cards
           [sessionId]="sessionId()"
           (returnToMenuEvent)="goBackToMenu()"
+          (showBrowserEvent)="goToFlashcardBrowser()"
         ></display-cards>
       } @else {
         @if (error()) {

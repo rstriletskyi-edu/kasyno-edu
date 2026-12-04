@@ -15,8 +15,85 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 20px;
   color: #ffffff;
   font-family: 'Inter', sans-serif;
+}
+
+.card-header h2 {
+  margin: 0;
+}
+
+.browser-state {
+  margin: 0;
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  color: #cbd5e1;
+}
+
+.browser-error {
+  gap: 12px;
+}
+
+.retry-button,
+.answer-toggle,
+.pagination button {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: #1e293b;
+  color: #ffffff;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.flashcard-list {
+  display: grid;
+  gap: 12px;
+  overflow: auto;
+}
+
+.flashcard-preview {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.45);
+  padding: 16px;
+}
+
+.flashcard-preview h3 {
+  margin: 8px 0 12px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.flashcard-category {
+  color: #93c5fd;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+}
+
+.flashcard-answer {
+  margin: 0 0 12px;
+  color: #dbeafe;
+  line-height: 1.5;
+}
+
+.browser-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pagination button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .return-button {
