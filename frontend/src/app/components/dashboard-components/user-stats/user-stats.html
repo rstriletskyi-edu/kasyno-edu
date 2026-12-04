@@ -1,0 +1,225 @@
+<section class="dashboard-card stats-card" aria-labelledby="stats-heading">
+  <div class="card-title-row">
+    <h2 id="stats-heading">Statystyki</h2>
+  </div>
+
+  @if (profileLoading() || statsLoading()) {
+    <div class="state-placeholder" role="status" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="spinner-text">Wczytywanie statystyk…</p>
+    </div>
+  } @else if (profileError()) {
+    <div class="muted-notice">
+      <p>Statystyki zostaną wczytane po pomyślnym pobraniu profilu użytkownika.</p>
+    </div>
+  } @else if (statsError()) {
+    <div class="error-banner" role="alert">
+      <p>{{ statsError() }}</p>
+      <button type="button" class="retry-button" (click)="loadStats()" [disabled]="statsLoading()">
+        Spróbuj ponownie
+      </button>
+    </div>
+  } @else if (userStats(); as stats) {
+    <div class="stats-sections">
+      <!-- Sekcja 1: Fiszki edukacyjne -->
+      @if (stats.flashcards; as flashcardStats) {
+        <div class="stats-section">
+          <div class="stats-section-header">
+            <span class="stats-section-icon" aria-hidden="true">📚</span>
+            <h3>Nauka z fiszkami</h3>
+          </div>
+
+          <!-- Klaster 1: Jakość i skuteczność odpowiedzi (z opisami metryk) -->
+          <div class="stats-cluster">
+            <h4 class="cluster-title">Jakość i skuteczność odpowiedzi</h4>
+            <div class="cluster-grid cluster-grid--two">
+              <div class="metric-tile metric-tile--featured">
+                <span class="metric-label">Średni wynik oceny</span>
+                <strong class="metric-value metric-value--blue">
+                  {{ flashcardStats.average_score | number: '1.2-2' }}
+                  <span class="metric-unit">/ 100 pkt</span>
+                </strong>
+                <p class="metric-description">
+                  Średnia punktacja odpowiedzi (uwzględnia odpowiedzi częściowe).
+                </p>
+              </div>
+
+              <div class="metric-tile metric-tile--featured">
+                <span class="metric-label">Ścisła skuteczność</span>
+                <strong class="metric-value metric-value--emerald">
+                  {{ flashcardStats.accuracy_rate | number: '1.2-2' }}%
+                </strong>
+                <p class="metric-description">
+                  Odsetek fiszek zaliczonych w pełni poprawnie (bez częściowych).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Klaster 2: Rozkład udzielonych odpowiedzi -->
+          <div class="stats-cluster">
+            <h4 class="cluster-title">Rozkład odpowiedzi</h4>
+            <div class="cluster-grid cluster-grid--four">
+              <div class="metric-tile">
+                <span class="metric-label">Wszystkie</span>
+                <strong class="metric-value">{{ flashcardStats.answered }}</strong>
+              </div>
+              <div class="metric-tile metric-tile--success">
+                <span class="metric-label">Poprawne</span>
+                <strong class="metric-value">{{ flashcardStats.correct }}</strong>
+              </div>
+              <div class="metric-tile metric-tile--warning">
+                <span class="metric-label">Częściowe</span>
+                <strong class="metric-value">{{ flashcardStats.partial }}</strong>
+              </div>
+              <div class="metric-tile metric-tile--danger">
+                <span class="metric-label">Niepoprawne</span>
+                <strong class="metric-value">{{ flashcardStats.incorrect }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Klaster 3: Postęp punktowy i zdobyte żetony -->
+          <div class="stats-cluster">
+            <h4 class="cluster-title">Postęp i nagrody</h4>
+            <div class="cluster-grid cluster-grid--two">
+              <div class="metric-tile">
+                <span class="metric-label">Łączna suma punktów</span>
+                <strong class="metric-value">{{ flashcardStats.total_score_sum }} pkt</strong>
+              </div>
+              <div
+                class="metric-tile"
+                [class.metric-tile--success]="flashcardStats.credits_earned > 0"
+                [class.metric-tile--danger]="flashcardStats.credits_earned < 0"
+              >
+                <span class="metric-label">Zdobyte żetony z nauki</span>
+                <strong class="metric-value">
+                  {{ flashcardStats.credits_earned > 0 ? '+' : ''
+                  }}{{ flashcardStats.credits_earned | number: '1.0-0' }} 🪙
+                </strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- Sekcja 2: Minigry kasynowe -->
+      @if (stats.games; as gameStats) {
+        <div class="stats-section">
+          <div class="stats-section-header">
+            <span class="stats-section-icon" aria-hidden="true">🎲</span>
+            <h3>Minigry kasynowe</h3>
+          </div>
+
+          <!-- Klaster 1: Ogólny bilans ze wszystkich gier -->
+          <div class="stats-cluster">
+            <h4 class="cluster-title">Podsumowanie ogólne</h4>
+            <div class="cluster-grid cluster-grid--three">
+              <div class="metric-tile">
+                <span class="metric-label">Rozegrane rundy</span>
+                <strong class="metric-value">{{ gameStats.games_played }}</strong>
+              </div>
+              <div class="metric-tile metric-tile--success">
+                <span class="metric-label">Wygrane rundy</span>
+                <strong class="metric-value">{{ gameStats.games_won }}</strong>
+              </div>
+              <div
+                class="metric-tile"
+                [class.metric-tile--success]="gameStats.net_game_profit > 0"
+                [class.metric-tile--danger]="gameStats.net_game_profit < 0"
+              >
+                <span class="metric-label">Bilans żetonów netto</span>
+                <strong class="metric-value">
+                  {{ gameStats.net_game_profit > 0 ? '+' : '' }}{{ gameStats.net_game_profit }} 🪙
+                </strong>
+              </div>
+            </div>
+
+            <div class="cluster-grid cluster-grid--four">
+              <div class="metric-tile">
+                <span class="metric-label">Postawiono łącznie</span>
+                <strong class="metric-value">{{ gameStats.total_wagered }} 🪙</strong>
+              </div>
+              <div class="metric-tile" [class.metric-tile--success]="gameStats.total_payout > 0">
+                <span class="metric-label">Wypłacono łącznie</span>
+                <strong class="metric-value">
+                  {{ gameStats.total_payout > 0 ? '+' : '' }}{{ gameStats.total_payout }} 🪙
+                </strong>
+              </div>
+              <div class="metric-tile">
+                <span class="metric-label">Najwyższy zakład</span>
+                <strong class="metric-value">{{ gameStats.biggest_bet }} 🪙</strong>
+              </div>
+              <div class="metric-tile" [class.metric-tile--success]="gameStats.biggest_win > 0">
+                <span class="metric-label">Najwyższa wygrana</span>
+                <strong class="metric-value">
+                  {{ gameStats.biggest_win > 0 ? '+' : '' }}{{ gameStats.biggest_win }} 🪙
+                </strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Klaster 2: Szczegóły poszczególnych minigier (wspólny słownik z GameSection) -->
+          <div class="stats-cluster">
+            <h4 class="cluster-title">Wyniki w poszczególnych grach</h4>
+            <div class="games-breakdown-grid">
+              @for (game of games; track game.id) {
+                @let singleGame = gameStats[game.statsKey];
+                <div class="single-game-card">
+                  <div class="single-game-header">
+                    <span class="single-game-title">
+                      <span aria-hidden="true">{{ game.icon }}</span>
+                      {{ game.name }}
+                    </span>
+                    <span
+                      class="net-pill"
+                      [class.net-pill--positive]="singleGame.net_credits > 0"
+                      [class.net-pill--negative]="singleGame.net_credits < 0"
+                    >
+                      {{ singleGame.net_credits > 0 ? '+' : '' }}{{ singleGame.net_credits }} 🪙
+                    </span>
+                  </div>
+
+                  <dl class="single-game-metrics">
+                    <div class="single-game-row">
+                      <dt>Bilans żetonów</dt>
+                      <dd
+                        [class.credits-positive]="singleGame.net_credits > 0"
+                        [class.credits-negative]="singleGame.net_credits < 0"
+                      >
+                        {{ singleGame.net_credits > 0 ? '+' : '' }}{{ singleGame.net_credits }} 🪙
+                      </dd>
+                    </div>
+                    <div class="single-game-row">
+                      <dt>Rundy (wygrane)</dt>
+                      <dd>{{ singleGame.rounds_played }} ({{ singleGame.games_won }})</dd>
+                    </div>
+                    <div class="single-game-row">
+                      <dt>Postawiono / Wypłacono</dt>
+                      <dd>
+                        {{ singleGame.total_wagered }} /
+                        <span [class.credits-positive]="singleGame.total_payout > 0">
+                          {{ singleGame.total_payout > 0 ? '+' : '' }}{{ singleGame.total_payout }}
+                        </span>
+                      </dd>
+                    </div>
+                    <div class="single-game-row">
+                      <dt>Najwyższy zakład</dt>
+                      <dd>{{ singleGame.biggest_bet }} 🪙</dd>
+                    </div>
+                    <div class="single-game-row">
+                      <dt>Najwyższa wygrana</dt>
+                      <dd [class.credits-positive]="singleGame.biggest_win > 0">
+                        {{ singleGame.biggest_win > 0 ? '+' : '' }}{{ singleGame.biggest_win }} 🪙
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</section>

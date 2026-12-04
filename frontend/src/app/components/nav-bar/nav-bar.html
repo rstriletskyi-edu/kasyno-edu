@@ -4,10 +4,12 @@
     <span class="logo-text">Kasyno Edu</span>
   </a>
 
-  <div class="nav-wallet">
-    <span class="wallet-label">Żetony:</span>
-    <span class="wallet-amount">{{ credits() }} 🪙</span>
-  </div>
+  @if (!isDashboardRoute()) {
+    <div class="nav-wallet">
+      <span class="wallet-label">Żetony:</span>
+      <span class="wallet-amount">{{ credits() }} 🪙</span>
+    </div>
+  }
 
   <button
     type="button"
