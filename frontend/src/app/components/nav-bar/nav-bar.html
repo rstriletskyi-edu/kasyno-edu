@@ -1,5 +1,5 @@
 <nav class="casino-navbar">
-  <a routerLink="/home" class="nav-logo" (click)="resetLearningSession()">
+  <a routerLink="/home" class="nav-logo" (click)="navigateHome($event)">
     <span class="logo-icon">🎰</span>
     <span class="logo-text">Kasyno Edu</span>
   </a>
@@ -26,8 +26,12 @@
 
   <div class="nav-right" [class.menu-open]="menuOpen()">
     <div class="nav-links">
-      <a routerLink="/dashboard" class="nav-btn" (click)="closeMenu()">👤 Konto</a>
-      <a routerLink="/settings" class="nav-btn" (click)="closeMenu()">⚙️ Ustawienia</a>
+      <a routerLink="/dashboard" class="nav-btn" (click)="navigateWithExit($event, '/dashboard')"
+        >👤 Konto</a
+      >
+      <a routerLink="/settings" class="nav-btn" (click)="navigateWithExit($event, '/settings')"
+        >⚙️ Ustawienia</a
+      >
     </div>
     <div class="log-out">
       <button type="button" class="logout-btn" (click)="logout()" [disabled]="isLoggingOut()">
