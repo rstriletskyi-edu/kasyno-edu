@@ -1,48 +1,26 @@
-import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { CurrentUserService } from '../../../../../services/current-user.service';
+import {
+  RouletteClient,
+  RuletaBetRequest,
+  RuletaBetType,
+  RuletaPocketColor,
+  RuletaSpinResponse,
+} from '../../../../../services/games-clients/roulette-client';
 
-export type RuletaBetType =
-  | 'straight'
-  | 'split'
-  | 'street'
-  | 'corner'
-  | 'six_line'
-  | 'dozen'
-  | 'column'
-  | 'red'
-  | 'black'
-  | 'even'
-  | 'odd'
-  | 'low'
-  | 'high';
-export type RuletaPocketColor = 'green' | 'red' | 'black';
 export type RuletaBetMode = 'inside' | 'outside';
-
-export interface RuletaBetRequest {
-  bet_type: RuletaBetType;
-  amount: number;
-  numbers?: number[];
-  selection?: 1 | 2 | 3;
-}
-
-export interface RuletaBetResult {
-  bet_type: RuletaBetType;
-  numbers: number[] | null;
-  selection: number | null;
-  amount: number;
-  won: boolean;
-  payout: number;
-}
-
-export interface RuletaSpinResponse {
-  winning_number: number;
-  color: RuletaPocketColor;
-  total_bet: number;
-  total_payout: number;
-  net_profit: number;
-  new_balance: number;
-  bets: RuletaBetResult[];
-}
 
 interface WheelPocket {
   number: number;
@@ -123,9 +101,10 @@ function createWheelPockets(): WheelPocket[] {
   styleUrl: './roulette.css',
   templateUrl: './roulette.html',
 })
-export class Roulette {
-  readonly roundResult = input<RuletaSpinResponse | null>(null);
-  readonly spinRequested = output<RuletaBetRequest>();
+export class Roulette implements OnInit {
+  private readonly client = inject(RouletteClient);
+  private readonly users = inject(CurrentUserService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly insideBets = INSIDE_BETS;
   protected readonly outsideBets = OUTSIDE_BETS;
@@ -138,8 +117,11 @@ export class Roulette {
   protected readonly selection = signal<1 | 2 | 3>(1);
   protected readonly stake = signal<number | null>(10);
   protected readonly wheelRotation = signal(0);
+  protected readonly roundResult = signal<RuletaSpinResponse | null>(null);
+  protected readonly balance = signal(0);
   protected readonly waitingForResult = signal(false);
-  protected readonly awaitingIntegration = signal(false);
+  protected readonly wheelAnimating = signal(false);
+  protected readonly errorMessage = signal('');
   protected readonly showRound = signal(false);
 
   protected readonly selectedBet = computed(
@@ -161,9 +143,20 @@ export class Roulette {
   protected readonly canSpin = computed(
     () =>
       !this.waitingForResult() &&
+      !this.wheelAnimating() &&
       this.stakeIsValid() &&
       (this.betMode() === 'outside' || this.insideSelectionIsValid()),
   );
+
+  ngOnInit(): void {
+    this.users
+      .getMe()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (user) => this.balance.set(user.profile.credits),
+        error: () => this.errorMessage.set('Nie udało się pobrać salda konta.'),
+      });
+  }
 
   constructor() {
     effect(() => {
@@ -240,10 +233,25 @@ export class Roulette {
     }
 
     this.waitingForResult.set(true);
-    this.awaitingIntegration.set(false);
+    this.wheelAnimating.set(true);
+    this.errorMessage.set('');
     this.showRound.set(false);
+    this.roundResult.set(null);
     this.wheelRotation.update((rotation) => rotation + 4 * 360 + 108);
-    this.spinRequested.emit(bet);
+    this.client
+      .spin({ bets: [bet] })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          this.roundResult.set(result);
+          this.balance.set(result.new_balance);
+          this.users.credits.set(result.new_balance);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.waitingForResult.set(false);
+          this.errorMessage.set(this.errorFor(error));
+        },
+      });
   }
 
   protected onWheelTransitionEnd(event: TransitionEvent): void {
@@ -251,9 +259,9 @@ export class Roulette {
       return;
     }
 
-    this.waitingForResult.set(false);
-    if (!this.showRound()) {
-      this.awaitingIntegration.set(true);
+    this.wheelAnimating.set(false);
+    if (this.showRound()) {
+      this.waitingForResult.set(false);
     }
   }
 
@@ -265,12 +273,30 @@ export class Roulette {
 
     const pocketCenterAngle = -90 + (pocketIndex + 0.5) * (360 / WHEEL_ORDER.length);
     const currentRotation = this.wheelRotation();
-    const alignment = (((-currentRotation - pocketCenterAngle) % 360) + 360) % 360;
+    const pointerAngle = -90;
+    const alignment = (((pointerAngle - currentRotation - pocketCenterAngle) % 360) + 360) % 360;
 
     this.wheelRotation.set(currentRotation + 3 * 360 + alignment);
-    this.waitingForResult.set(false);
-    this.awaitingIntegration.set(false);
+    this.waitingForResult.set(true);
+    this.wheelAnimating.set(true);
+    this.errorMessage.set('');
     this.showRound.set(true);
+  }
+
+  private errorFor(error: HttpErrorResponse): string {
+    if (error.status === 0) return 'Nie można połączyć się z serwerem gry.';
+    if (error.status === 401) return 'Zaloguj się ponownie, aby zagrać.';
+    if (error.status === 403) return 'Potwierdź adres e-mail, aby zagrać.';
+    if (error.status === 400) return 'Masz za mało żetonów na tę stawkę.';
+    if (error.status === 422) {
+      const detail =
+        typeof error.error === 'object' && error.error !== null && 'detail' in error.error
+          ? error.error.detail
+          : null;
+      return typeof detail === 'string' ? detail : 'Stawka lub zakład są poza dozwolonym zakresem.';
+    }
+    if (error.status === 503) return 'Gra jest chwilowo niedostępna. Spróbuj ponownie później.';
+    return 'Nie udało się wykonać zakładu. Spróbuj ponownie.';
   }
 
   private isValidInsideSelection(type: RuletaBetType, values: number[]): boolean {

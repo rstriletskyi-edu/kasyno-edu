@@ -4,7 +4,12 @@
       <p class="eyebrow">European roulette</p>
       <h1>Ruletka</h1>
     </div>
-    <p class="header-note">Pick your bet, set a stake, and spin</p>
+    <div class="header-account">
+      <p class="header-note">Pick your bet, set a stake, and spin</p>
+      <p class="balance">
+        Saldo: <strong>{{ balance() }} żetonów</strong>
+      </p>
+    </div>
   </header>
 
   <section class="game-stage" aria-label="Roulette wheel and round result">
@@ -77,14 +82,17 @@
       } @else if (waitingForResult()) {
         <p class="eyebrow">Spin in progress</p>
         <div class="waiting-indicator" aria-hidden="true"></div>
-        <p class="waiting-message">Wheel is spinning…</p>
-      } @else if (awaitingIntegration()) {
-        <div class="waiting-indicator idle" aria-hidden="true">i</div>
-        <p class="eyebrow">View-only demo</p>
         <p class="waiting-message">
-          Spin animation finished. No result or payout is generated here; backend integration is
-          needed to show the round.
+          @if (wheelAnimating()) {
+            Wheel is spinning…
+          } @else {
+            Waiting for the server result…
+          }
         </p>
+      } @else if (errorMessage()) {
+        <div class="waiting-indicator idle" aria-hidden="true">i</div>
+        <p class="eyebrow">Spin failed</p>
+        <p class="waiting-message" role="alert">{{ errorMessage() }}</p>
       } @else {
         <p class="eyebrow">Ready to play</p>
         <div class="waiting-indicator idle" aria-hidden="true">?</div>

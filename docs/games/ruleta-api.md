@@ -276,7 +276,7 @@ export const RULETA_BLACK_NUMBERS = new Set([
 
 ---
 
-## 6. Angular Integration Example
+## 6. Angular Integration
 
 Create a dedicated service (following `CurrentUserService` and `LlmEvalService` conventions). `authInterceptor` automatically attaches the `Authorization: Bearer <token>` header:
 
@@ -347,12 +347,24 @@ export class RuletaService {
 }
 ```
 
-### Frontend UI Flow Recommendations
+The live Angular implementation is in [`RouletteClient`](../../frontend/src/app/services/games-clients/roulette-client.ts) and [`Roulette`](../../frontend/src/app/components/game-section/games/roulette-components/roulette/roulette.ts). The client sends each spin as a one-item `bets` array. The existing auth interceptor attaches the Firebase ID token; the component updates both its displayed balance and the shared user credit signal from the response's `new_balance`.
 
-1. **Disable "Spin" while in-flight:** Prevent duplicate `POST /spin` calls while a request or wheel animation is active so the user does not accidentally place back-to-back wagers.
-2. **Animate to the server result:** Call `ruletaService.spin(...)` on click, start a spinning state, then land the wheel on `response.winning_number` (using `RULETA_WHEEL_ORDER` to compute the target angle).
-3. **Sync displayed credits from `new_balance`:** Update the UI credit counter from `response.new_balance` once the animation finishes (or immediately if desired) rather than doing `balance += net_profit` manually.
-4. **Highlight winning bets:** Use `response.bets[i].won` and `response.bets[i].payout` to highlight winning chips on the table and show the payout breakdown.
+### Spin animation and result alignment
+
+The backend is authoritative for the result. The UI starts a visual spin when the bet is sent, then uses `response.winning_number` to animate the wheel to its final position. It does not choose a pocket or calculate payouts on the client.
+
+The visual wheel uses the same clockwise `RULETA_WHEEL_ORDER` sequence above. Pocket `0` is drawn centered at `-90°`; every pocket advances by `360 / 37` degrees. For the index `i` of the returned winning pocket:
+
+```text
+pocketCenterAngle = -90 + (i + 0.5) * (360 / 37)
+pointerAngle = -90
+alignment = (pointerAngle - currentRotation - pocketCenterAngle) mod 360
+targetRotation = currentRotation + extraFullTurns + alignment
+```
+
+Normalize a negative modulo result into `[0, 360)`. `extraFullTurns` is a positive multiple of `360` that supplies the visible landing spin without changing which pocket stops under the pointer. The pointer is fixed at the top; if the wheel's drawing origin or pointer position changes, adjust these angles together. A regression test checks alignment against the server's winning pocket in [`roulette.spec.ts`](../../frontend/src/app/components/game-section/games/roulette-components/roulette/roulette.spec.ts).
+
+The spin button stays disabled while the request is pending or the wheel is animating. If the wheel animation finishes before the server responds, it waits for the response; if the request fails, the UI shows an error and permits another spin after the animation ends. On success, use `response.bets[i].won` and `response.bets[i].payout` for any per-bet presentation rather than deriving wins from the animation.
 
 ---
 
