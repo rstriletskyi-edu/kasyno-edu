@@ -15,7 +15,13 @@ describe('NavBar', () => {
   beforeEach(async () => {
     signOut = vi.fn().mockResolvedValue(undefined);
     await TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: FirebaseAuthService, useValue: { signOut } }],
+      providers: [
+        provideRouter([
+          { path: 'home', children: [] },
+          { path: 'dashboard', children: [] },
+        ]),
+        { provide: FirebaseAuthService, useValue: { signOut } },
+      ],
       imports: [NavBar],
     }).compileComponents();
 
@@ -116,5 +122,18 @@ describe('NavBar', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     fixture.detectChanges();
     expect(component.menuOpen()).toBe(false);
+  });
+
+  it('hides wallet badge on /dashboard route and shows it on other routes', async () => {
+    const router = TestBed.inject(Router);
+    navigate.mockRestore();
+
+    await router.navigateByUrl('/home');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.nav-wallet')).not.toBeNull();
+
+    await router.navigateByUrl('/dashboard');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.nav-wallet')).toBeNull();
   });
 });

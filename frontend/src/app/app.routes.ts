@@ -16,7 +16,8 @@ export const routes: Routes = [
     path: 'dashboard',
     title: `${baseTitle} - Konto`,
     pathMatch: 'full',
-    loadComponent: () => import('./components/dashboard/dashboard').then((c) => c.Dashboard),
+    loadComponent: () =>
+      import('./components/dashboard-components/dashboard/dashboard').then((c) => c.Dashboard),
     canActivate: [authGuard],
   },
   {
