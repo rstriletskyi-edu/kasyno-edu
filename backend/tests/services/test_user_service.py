@@ -1,4 +1,6 @@
-from google.api_core.exceptions import Aborted, PermissionDenied, RetryError
+from datetime import datetime, timedelta, timezone
+
+from google.api_core.exceptions import Aborted, InvalidArgument, PermissionDenied, RetryError
 from google.auth.exceptions import GoogleAuthError
 from google.cloud.firestore import SERVER_TIMESTAMP
 import pytest
@@ -9,6 +11,7 @@ from src.services.user_service import UserService
 from src.utils.exceptions import (
     AuthenticationError,
     InsufficientCreditsError,
+    InvalidTransactionCursorError,
     ProfileAlreadyExistsError,
     ProfileUnavailableError,
 )
@@ -751,3 +754,185 @@ def test_get_user_stats_defaults_legacy_docs_and_aggregates_populated_stats() ->
         UserService(FakeFirestoreDB(exists=False)).get_user_stats(user)  # type: ignore[arg-type]
     with pytest.raises(ProfileUnavailableError):
         UserService(FakeFirestoreDB(get_error=PermissionDenied("denied"))).get_user_stats(user)  # type: ignore[arg-type]
+
+
+# --- get_transactions ---
+
+
+def _tx(offset_minutes: int, value: float, reason: str) -> dict[str, object]:
+    base = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
+    return {
+        "value": value,
+        "Reason": reason,
+        "timestamp": base + timedelta(minutes=offset_minutes),
+    }
+
+
+def test_get_transactions_returns_newest_first_and_maps_reason_field() -> None:
+    db = FakeFirestoreDB(
+        credits=150,
+        transactions=[
+            ("tx-1", _tx(0, 100.0, "Ocena fiszki")),
+            ("tx-3", _tx(20, 75.0, "Wygrana Ruleta")),
+            ("tx-2", _tx(10, -25.0, "Zakład Ruleta")),
+        ],
+    )
+    service = UserService(db)  # type: ignore[arg-type]
+
+    page = service.get_transactions(make_user())
+
+    assert db.seen_uids == [DEFAULT_UID]
+    assert page.limit == 20
+    assert page.has_more is False
+    assert page.next_cursor is None
+    assert [item.id for item in page.items] == ["tx-3", "tx-2", "tx-1"]
+    assert [(item.value, item.reason) for item in page.items] == [
+        (75.0, "Wygrana Ruleta"),
+        (-25.0, "Zakład Ruleta"),
+        (100.0, "Ocena fiszki"),
+    ]
+    assert page.items[0].timestamp == datetime(2026, 12, 1, 12, 20, 0, tzinfo=timezone.utc)
+
+
+def test_get_transactions_returns_empty_history_for_user_without_transactions() -> None:
+    db = FakeFirestoreDB(credits=0)
+    service = UserService(db)  # type: ignore[arg-type]
+
+    page = service.get_transactions(make_user())
+
+    assert page.model_dump() == {
+        "items": [],
+        "limit": 20,
+        "next_cursor": None,
+        "has_more": False,
+    }
+
+
+def test_get_transactions_paginates_across_pages_and_stays_stable_when_new_tx_arrives() -> None:
+    db = FakeFirestoreDB(
+        credits=200,
+        transactions=[
+            ("tx-1", _tx(1, 10.0, "Tx 1")),
+            ("tx-2", _tx(2, -5.0, "Tx 2")),
+            ("tx-3", _tx(3, 20.0, "Tx 3")),
+            ("tx-4", _tx(4, -10.0, "Tx 4")),
+            ("tx-5", _tx(5, 50.0, "Tx 5")),
+        ],
+    )
+    service = UserService(db)  # type: ignore[arg-type]
+    user = make_user()
+
+    page1 = service.get_transactions(user, limit=2)
+    assert [item.id for item in page1.items] == ["tx-5", "tx-4"]
+    assert page1.limit == 2
+    assert page1.has_more is True
+    assert page1.next_cursor == "tx-4"
+
+    # Simulate a new transaction written while the client advances to page 2.
+    db.state["transactions"].append(("tx-6", _tx(6, 99.0, "Tx 6")))
+
+    page2 = service.get_transactions(user, limit=2, cursor=page1.next_cursor)
+    assert [item.id for item in page2.items] == ["tx-3", "tx-2"]
+    assert page2.has_more is True
+    assert page2.next_cursor == "tx-2"
+
+    page3 = service.get_transactions(user, limit=2, cursor=page2.next_cursor)
+    assert [item.id for item in page3.items] == ["tx-1"]
+    assert page3.has_more is False
+    assert page3.next_cursor is None
+
+
+def test_get_transactions_handles_exact_page_size_boundary_without_extra_page() -> None:
+    db = FakeFirestoreDB(
+        credits=100,
+        transactions=[
+            ("tx-1", _tx(1, 10.0, "Tx 1")),
+            ("tx-2", _tx(2, 20.0, "Tx 2")),
+            ("tx-3", _tx(3, 30.0, "Tx 3")),
+            ("tx-4", _tx(4, 40.0, "Tx 4")),
+        ],
+    )
+    service = UserService(db)  # type: ignore[arg-type]
+    user = make_user()
+
+    page1 = service.get_transactions(user, limit=2)
+    assert [item.id for item in page1.items] == ["tx-4", "tx-3"]
+    assert page1.has_more is True
+    assert page1.next_cursor == "tx-3"
+
+    page2 = service.get_transactions(user, limit=2, cursor=page1.next_cursor)
+    assert [item.id for item in page2.items] == ["tx-2", "tx-1"]
+    assert page2.has_more is False
+    assert page2.next_cursor is None
+
+
+@pytest.mark.parametrize("bad_limit", [0, -1, 101, True])
+def test_get_transactions_rejects_invalid_limit(bad_limit: object) -> None:
+    db = FakeFirestoreDB(credits=100)
+    service = UserService(db)  # type: ignore[arg-type]
+
+    with pytest.raises(ValueError):
+        service.get_transactions(make_user(), limit=bad_limit)  # type: ignore[arg-type]
+    assert db.seen_uids == []
+
+
+@pytest.mark.parametrize("bad_uid", ["a/b", ".", ".."])
+def test_get_transactions_rejects_unsafe_uid(bad_uid: str) -> None:
+    db = FakeFirestoreDB(credits=100)
+    service = UserService(db)  # type: ignore[arg-type]
+
+    with pytest.raises(AuthenticationError):
+        service.get_transactions(make_user(bad_uid))
+    assert db.seen_uids == []
+
+
+@pytest.mark.parametrize(
+    "bad_cursor",
+    ["", "   ", " tx-1", "a/b", ".", "..", "unknown-tx-id"],
+)
+def test_get_transactions_rejects_invalid_or_unknown_cursor(bad_cursor: str) -> None:
+    db = FakeFirestoreDB(
+        credits=100,
+        transactions=[("tx-1", _tx(1, 10.0, "Tx 1"))],
+    )
+    service = UserService(db)  # type: ignore[arg-type]
+
+    with pytest.raises(InvalidTransactionCursorError):
+        service.get_transactions(make_user(), cursor=bad_cursor)
+
+
+def test_get_transactions_rejects_cursor_missing_timestamp_or_invalid_argument() -> None:
+    missing_ts_db = FakeFirestoreDB(
+        credits=100,
+        transactions=[("tx-bad", {"value": 10.0, "Reason": "No timestamp"})],
+    )
+    with pytest.raises(InvalidTransactionCursorError):
+        UserService(missing_ts_db).get_transactions(make_user(), cursor="tx-bad")  # type: ignore[arg-type]
+
+    invalid_arg_db = FakeFirestoreDB(
+        credits=100,
+        transactions=[("tx-1", _tx(1, 10.0, "Tx 1"))],
+        transactions_get_error=InvalidArgument("bad cursor"),
+    )
+    with pytest.raises(InvalidTransactionCursorError):
+        UserService(invalid_arg_db).get_transactions(make_user(), cursor="tx-1")  # type: ignore[arg-type]
+
+
+def test_get_transactions_maps_missing_profile_and_firestore_errors() -> None:
+    user = make_user()
+    with pytest.raises(ProfileUnavailableError):
+        UserService(FakeFirestoreDB(exists=False)).get_transactions(user)  # type: ignore[arg-type]
+    with pytest.raises(ProfileUnavailableError):
+        UserService(FakeFirestoreDB(get_error=PermissionDenied("denied"))).get_transactions(user)  # type: ignore[arg-type]
+    with pytest.raises(ProfileUnavailableError):
+        UserService(
+            FakeFirestoreDB(transactions_get_error=RetryError("timeout", cause=RuntimeError("boom")))
+        ).get_transactions(user)  # type: ignore[arg-type]
+    with pytest.raises(ProfileUnavailableError):
+        UserService(
+            FakeFirestoreDB(
+                transactions=[
+                    ("tx-nan", _tx(1, float("nan"), "Corrupt")),
+                ]
+            )
+        ).get_transactions(user)  # type: ignore[arg-type]
