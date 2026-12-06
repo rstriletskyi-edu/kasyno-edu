@@ -1,6 +1,7 @@
+from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class GameType(StrEnum):
@@ -46,3 +47,19 @@ class GamesStatsResponse(BaseModel):
 class UserStatsResponse(BaseModel):
     flashcards: FlashcardStatsResponse = Field(default_factory=FlashcardStatsResponse)
     games: GamesStatsResponse = Field(default_factory=GamesStatsResponse)
+
+
+class TransactionItemResponse(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    id: str
+    value: float
+    reason: str
+    timestamp: datetime
+
+
+class TransactionHistoryResponse(BaseModel):
+    items: list[TransactionItemResponse] = Field(default_factory=list)
+    limit: int
+    next_cursor: str | None = None
+    has_more: bool = False

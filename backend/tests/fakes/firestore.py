@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from unittest.mock import Mock
 
 from google.api_core.exceptions import AlreadyExists
-from google.cloud.firestore import SERVER_TIMESTAMP
+from google.cloud.firestore import Query, SERVER_TIMESTAMP
 
 DEFAULT_CREATED_AT = datetime(2026, 11, 12, tzinfo=timezone.utc)
 
@@ -36,6 +36,22 @@ class FakeTransactionRef:
 
     def create(self, data: dict[str, object]) -> None:
         self._state["direct_transactions"].append((self.id, dict(data)))
+
+    def get(self) -> Mock:
+        error = self._state.get("transactions_get_error") or self._state.get("get_error")
+        if error is not None:
+            raise error
+        all_tx = list(self._state.get("transactions", [])) + list(
+            self._state.get("direct_transactions", [])
+        )
+        for tx_id, data in all_tx:
+            if tx_id == self.id:
+                return Mock(
+                    id=self.id,
+                    exists=True,
+                    to_dict=Mock(return_value=copy.deepcopy(data)),
+                )
+        return Mock(id=self.id, exists=False, to_dict=Mock(return_value=None))
 
 
 class FakeTransaction:
@@ -94,18 +110,141 @@ class FakeTransaction:
         self.rolled_back = True
 
 
+def _normalize_sort_value(value: object) -> object:
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+    return value
+
+
+class FakeTransactionsQuery:
+    def __init__(
+        self,
+        state: dict[str, object],
+        *,
+        order_field: str | None = None,
+        direction: str = Query.ASCENDING,
+        cursor_snapshot: object | None = None,
+        limit_count: int | None = None,
+    ) -> None:
+        self._state = state
+        self._order_field = order_field
+        self._direction = direction
+        self._cursor_snapshot = cursor_snapshot
+        self._limit_count = limit_count
+
+    def order_by(
+        self, field_path: str, direction: str = Query.ASCENDING
+    ) -> "FakeTransactionsQuery":
+        return FakeTransactionsQuery(
+            self._state,
+            order_field=field_path,
+            direction=direction,
+            cursor_snapshot=self._cursor_snapshot,
+            limit_count=self._limit_count,
+        )
+
+    def start_after(self, snapshot: object) -> "FakeTransactionsQuery":
+        return FakeTransactionsQuery(
+            self._state,
+            order_field=self._order_field,
+            direction=self._direction,
+            cursor_snapshot=snapshot,
+            limit_count=self._limit_count,
+        )
+
+    def limit(self, count: int) -> "FakeTransactionsQuery":
+        return FakeTransactionsQuery(
+            self._state,
+            order_field=self._order_field,
+            direction=self._direction,
+            cursor_snapshot=self._cursor_snapshot,
+            limit_count=count,
+        )
+
+    def get(self) -> list[Mock]:
+        error = self._state.get("transactions_get_error") or self._state.get("get_error")
+        if error is not None:
+            raise error
+        tx_list: list[tuple[str, dict[str, object]]] = list(
+            self._state.get("transactions", [])
+        ) + list(self._state.get("direct_transactions", []))
+
+        if self._order_field is not None:
+            field = self._order_field
+            descending = self._direction == Query.DESCENDING
+            eligible = [
+                (tx_id, data)
+                for tx_id, data in tx_list
+                if field in data and data[field] is not None
+            ]
+            eligible.sort(
+                key=lambda item: (_normalize_sort_value(item[1][field]), item[0]),
+                reverse=descending,
+            )
+            if self._cursor_snapshot is not None:
+                cursor_id = getattr(self._cursor_snapshot, "id", "")
+                cursor_data = self._cursor_snapshot.to_dict() or {}
+                if field not in cursor_data or cursor_data[field] is None:
+                    raise ValueError("Cursor snapshot is missing order_by field")
+                cursor_key = (_normalize_sort_value(cursor_data[field]), cursor_id)
+                if descending:
+                    eligible = [
+                        item
+                        for item in eligible
+                        if (_normalize_sort_value(item[1][field]), item[0]) < cursor_key
+                    ]
+                else:
+                    eligible = [
+                        item
+                        for item in eligible
+                        if (_normalize_sort_value(item[1][field]), item[0]) > cursor_key
+                    ]
+            tx_list = eligible
+        elif self._cursor_snapshot is not None:
+            cursor_id = getattr(self._cursor_snapshot, "id", "")
+            tx_list = sorted(tx_list, key=lambda item: item[0])
+            tx_list = [item for item in tx_list if item[0] > cursor_id]
+
+        if self._limit_count is not None:
+            tx_list = tx_list[: self._limit_count]
+
+        return [
+            Mock(id=tx_id, exists=True, to_dict=Mock(return_value=copy.deepcopy(data)))
+            for tx_id, data in tx_list
+        ]
+
+    def stream(self):
+        return iter(self.get())
+
+
 class FakeTransactionsCollection:
     def __init__(self, state: dict[str, object]) -> None:
         self._state = state
 
-    def document(self) -> FakeTransactionRef:
-        seq = self._state["next_tx_id"]
-        self._state["next_tx_id"] = seq + 1
-        return FakeTransactionRef(f"tx-{seq}", self._state)
+    def document(self, doc_id: str | None = None) -> FakeTransactionRef:
+        if doc_id is None:
+            seq = self._state["next_tx_id"]
+            self._state["next_tx_id"] = seq + 1
+            return FakeTransactionRef(f"tx-{seq}", self._state)
+        if not doc_id or "/" in doc_id or doc_id in {".", ".."}:
+            raise ValueError("Invalid document ID")
+        return FakeTransactionRef(doc_id, self._state)
+
+    def order_by(
+        self, field_path: str, direction: str = Query.ASCENDING
+    ) -> FakeTransactionsQuery:
+        return FakeTransactionsQuery(self._state).order_by(field_path, direction=direction)
+
+    def start_after(self, snapshot: object) -> FakeTransactionsQuery:
+        return FakeTransactionsQuery(self._state).start_after(snapshot)
+
+    def limit(self, count: int) -> FakeTransactionsQuery:
+        return FakeTransactionsQuery(self._state).limit(count)
 
     def get(self) -> list[Mock]:
-        tx_list = list(self._state.get("transactions", [])) + list(self._state.get("direct_transactions", []))
-        return [Mock(id=tx_id, to_dict=Mock(return_value=dict(data))) for tx_id, data in tx_list]
+        return FakeTransactionsQuery(self._state).get()
 
     def stream(self):
         return iter(self.get())
@@ -178,10 +317,12 @@ class FakeFirestoreDB:
         exists: bool = True,
         created_at: datetime | None = DEFAULT_CREATED_AT,
         extra_fields: dict[str, object] | None = None,
+        transactions: list[tuple[str, dict[str, object]]] | None = None,
         include_credits_field: bool = True,
         commit_errors: list[Exception] | None = None,
         on_retry: Callable[[int, dict[str, object]], None] | None = None,
         get_error: Exception | None = None,
+        transactions_get_error: Exception | None = None,
         create_error: Exception | None = None,
         update_error: Exception | None = None,
     ) -> None:
@@ -191,13 +332,18 @@ class FakeFirestoreDB:
         if extra_fields:
             doc_data.update(copy.deepcopy(extra_fields))
 
+        seeded_transactions = [
+            (tx_id, copy.deepcopy(data)) for tx_id, data in (transactions or [])
+        ]
+
         self.state: dict[str, object] = {
             "exists": exists,
             "doc_data": doc_data,
-            "transactions": [],
+            "transactions": seeded_transactions,
             "direct_transactions": [],
-            "next_tx_id": 1,
+            "next_tx_id": len(seeded_transactions) + 1,
             "get_error": get_error,
+            "transactions_get_error": transactions_get_error,
             "create_error": create_error,
             "update_error": update_error,
         }

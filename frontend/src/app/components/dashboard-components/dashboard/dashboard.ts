@@ -1,28 +1,34 @@
+import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { finalize } from 'rxjs';
 
-import { environment } from '../../../environments/environment';
-import { CurrentUser, CurrentUserService } from '../../services/current-user.service';
-import { FirebaseAuthService } from '../../services/firebase-auth.service';
-import { LearningSection } from '../learning-section/learning-section';
+import { environment } from '../../../../environments/environment';
+import { CurrentUser, CurrentUserService } from '../../../services/current-user.service';
+import { FirebaseAuthService } from '../../../services/firebase-auth.service';
+import { LearningSection } from '../../learning-section/learning-section';
+import { getDashboardApiErrorMessage } from '../dashboard-errors';
+import { TransactionsHistory } from '../transactions-history/transactions-history';
+import { UserStats } from '../user-stats/user-stats';
 
 @Component({
-  imports: [],
+  imports: [DecimalPipe, UserStats, TransactionsHistory],
   selector: 'dashboard',
-  styleUrl: './dashboard.css',
+  styleUrls: ['../dashboard-shared.css', './dashboard.css'],
   templateUrl: './dashboard.html',
 })
 export class Dashboard implements OnInit {
-  private readonly users = inject(CurrentUserService);
   private readonly auth = inject(FirebaseAuthService);
+  private readonly users = inject(CurrentUserService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
 
   readonly user = signal<CurrentUser | null>(null);
-  readonly error = signal('');
-  readonly loading = signal(false);
+  readonly profileLoading = signal(false);
+  readonly profileError = signal('');
+
   readonly tokenMessage = signal('');
   readonly development = !environment.production;
 
@@ -36,29 +42,25 @@ export class Dashboard implements OnInit {
   }
 
   loadProfile(): void {
-    if (this.loading()) return;
-    this.loading.set(true);
-    this.error.set('');
+    if (this.profileLoading()) return;
+    this.profileLoading.set(true);
+    this.profileError.set('');
     this.user.set(null);
+
     this.users
       .getMe()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.profileLoading.set(false)),
+      )
       .subscribe({
         next: (user) => {
           this.user.set(user);
-          this.loading.set(false);
         },
         error: (error: HttpErrorResponse) => {
-          const messages: Record<number, string> = {
-            0: 'Nie można połączyć się z API. Sprawdź serwer i ustawienia CORS.',
-            401: 'Sesja wygasła lub jest nieprawidłowa. Zaloguj się ponownie.',
-            403: 'Potwierdź adres e-mail przed otwarciem konta.',
-            503: 'Usługi Firebase na backendzie są niedostępne. Sprawdź konfigurację serwera.',
-          };
-          this.error.set(
-            messages[error.status] ?? 'Nie udało się pobrać profilu. Spróbuj ponownie.',
+          this.profileError.set(
+            getDashboardApiErrorMessage(error, 'Nie udało się pobrać profilu. Spróbuj ponownie.'),
           );
-          this.loading.set(false);
         },
       });
   }
