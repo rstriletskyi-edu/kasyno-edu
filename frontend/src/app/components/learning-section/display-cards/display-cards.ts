@@ -76,6 +76,7 @@ export class DisplayCards implements OnInit, OnDestroy {
   readonly coinStartY = signal(0);
   readonly coinAnimation = signal(false);
   readonly coinParticles = signal<number[]>([]);
+  readonly showBrowserEvent = output<void>();
 
   ngOnInit() {
     const activeSessionId = this.sessionId();

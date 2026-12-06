@@ -2,7 +2,43 @@
   <div class="card-header">
     <h2>Przeglądaj fiszki</h2>
   </div>
-  <div class="button-wrapper">
+
+  @if (loading()) {
+    <p class="browser-state" role="status">Wczytywanie fiszek...</p>
+  } @else if (loadError()) {
+    <div class="browser-state browser-error" role="alert">
+      <p>Nie udało się pobrać fiszek.</p>
+      <button class="retry-button" type="button" (click)="loadPage()">Spróbuj ponownie</button>
+    </div>
+  } @else if (flashcards().length === 0) {
+    <p class="browser-state">Brak dostępnych fiszek</p>
+  } @else {
+    <div class="flashcard-list">
+      @for (flashcard of flashcards(); track flashcard.id) {
+        <article class="flashcard-preview">
+          <span class="flashcard-category">{{ flashcard.category }}</span>
+          <h3>{{ flashcard.question }}</h3>
+          @if (isAnswerRevealed(flashcard.id)) {
+            <p class="flashcard-answer">{{ flashcard.expected_answer }}</p>
+          }
+          <button class="answer-toggle" type="button" (click)="toggleAnswer(flashcard.id)">
+            {{ isAnswerRevealed(flashcard.id) ? 'Ukryj odpowiedź' : 'Pokaż odpowiedź' }}
+          </button>
+        </article>
+      }
+    </div>
+  }
+
+  <div class="browser-footer">
     <button class="return-button" type="button" (click)="returnToMenu()">Powrót do menu</button>
+    @if (!loading() && !loadError() && totalPages() > 0) {
+      <div class="pagination" aria-label="Paginacja fiszek">
+        <button type="button" [disabled]="page() === 1" (click)="previousPage()">Poprzednia</button>
+        <span>Strona {{ page() }} / {{ totalPages() }}</span>
+        <button type="button" [disabled]="page() === totalPages()" (click)="nextPage()">
+          Następna
+        </button>
+      </div>
+    }
   </div>
 </div>
