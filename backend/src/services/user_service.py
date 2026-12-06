@@ -2,25 +2,28 @@ import logging
 import math
 from numbers import Real
 
-from google.api_core.exceptions import AlreadyExists, GoogleAPICallError, RetryError
+from google.api_core.exceptions import AlreadyExists, GoogleAPICallError, InvalidArgument, RetryError
 from google.auth.exceptions import GoogleAuthError
 from google.cloud import firestore
 from google.cloud.firestore import Client, SERVER_TIMESTAMP
 from pydantic import ValidationError
 
-from src.models.auth import AuthenticatedUser, CurrentUserResponse, UserProfile
+from src.models.auth import AuthenticatedUser, CreditTransaction, CurrentUserResponse, UserProfile
 from src.models.evaluation import Verdict
 from src.models.user import (
     FlashcardStatsResponse,
     GameType,
     GamesStatsResponse,
     SingleGameStatsResponse,
+    TransactionHistoryResponse,
+    TransactionItemResponse,
     UserStatsResponse,
 )
 from src.services.leaderboard_service import LeaderboardService
 from src.utils.exceptions import (
     AuthenticationError,
     InsufficientCreditsError,
+    InvalidTransactionCursorError,
     ProfileAlreadyExistsError,
     ProfileUnavailableError,
 )
@@ -505,6 +508,90 @@ class UserService:
                 biggest_win=max((item.biggest_win for item in game_values), default=0),
             )
             return UserStatsResponse(flashcards=flashcards, games=games)
+        except (GoogleAPICallError, RetryError, GoogleAuthError, ValidationError, TypeError, ValueError):
+            raise ProfileUnavailableError() from None
+
+    @staticmethod
+    def _validate_transaction_cursor(cursor: str | None) -> str | None:
+        if cursor is None:
+            return None
+        if (
+            not isinstance(cursor, str)
+            or not cursor
+            or cursor.strip() != cursor
+            or "/" in cursor
+            or cursor in {".", ".."}
+        ):
+            raise InvalidTransactionCursorError()
+        return cursor
+
+    @staticmethod
+    def _parse_transaction_item(snapshot: object) -> TransactionItemResponse:
+        doc_id = getattr(snapshot, "id", None)
+        data = snapshot.to_dict() if hasattr(snapshot, "to_dict") else None
+        if not isinstance(doc_id, str) or not doc_id or not isinstance(data, dict):
+            raise ValueError("Invalid transaction document")
+        payload = dict(data)
+        if "Reason" not in payload and "reason" in payload:
+            payload["Reason"] = payload["reason"]
+        tx = CreditTransaction.model_validate(payload)
+        return TransactionItemResponse(
+            id=doc_id,
+            value=tx.value,
+            reason=tx.Reason,
+            timestamp=tx.timestamp,
+        )
+
+    def get_transactions(
+        self,
+        user: AuthenticatedUser,
+        *,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> TransactionHistoryResponse:
+        """Read-only: return cursor-paginated credit transactions ordered newest-first."""
+        self._validate_uid(user.uid)
+        self._validate_positive_int(limit, "Limit")
+        if limit > 100:
+            raise ValueError("Limit must be between 1 and 100")
+        validated_cursor = self._validate_transaction_cursor(cursor)
+
+        try:
+            user_reference = self._db.collection("users").document(user.uid)
+            user_snapshot = user_reference.get()
+            if not user_snapshot.exists:
+                raise ProfileUnavailableError()
+
+            transactions_reference = user_reference.collection("transactions")
+            query = transactions_reference.order_by(
+                "timestamp", direction=firestore.Query.DESCENDING
+            )
+            if validated_cursor is not None:
+                cursor_snapshot = transactions_reference.document(validated_cursor).get()
+                if not cursor_snapshot.exists:
+                    raise InvalidTransactionCursorError()
+                cursor_data = cursor_snapshot.to_dict() or {}
+                if cursor_data.get("timestamp") is None:
+                    raise InvalidTransactionCursorError()
+                query = query.start_after(cursor_snapshot)
+
+            snapshots = list(query.limit(limit + 1).get())
+            has_more = len(snapshots) > limit
+            page_snapshots = snapshots[:limit]
+            items = [self._parse_transaction_item(snapshot) for snapshot in page_snapshots]
+            next_cursor = items[-1].id if has_more and items else None
+            return TransactionHistoryResponse(
+                items=items,
+                limit=limit,
+                next_cursor=next_cursor,
+                has_more=has_more,
+            )
+        except (InvalidTransactionCursorError, ProfileUnavailableError):
+            raise
+        except InvalidArgument:
+            if validated_cursor is not None:
+                raise InvalidTransactionCursorError() from None
+            raise ProfileUnavailableError() from None
         except (GoogleAPICallError, RetryError, GoogleAuthError, ValidationError, TypeError, ValueError):
             raise ProfileUnavailableError() from None
 

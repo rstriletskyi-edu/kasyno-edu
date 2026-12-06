@@ -1,8 +1,11 @@
-import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { CurrentUserService } from '../../services/current-user.service';
 import { FirebaseAuthService } from '../../services/firebase-auth.service';
 import { SessionStorageService } from '../../services/session-storage.service';
+import { BlackjackExitService } from '../../services/blackjack-exit.service';
 import { FLASHCARD_STATE_STORAGE_KEY } from '../learning-section/display-cards/display-cards';
 import {
   LearningSection,
@@ -20,7 +23,19 @@ export class NavBar implements OnInit {
   private readonly router = inject(Router);
   private readonly sessionStorageService = inject(SessionStorageService);
   private readonly users = inject(CurrentUserService);
+  private readonly blackjackExit = inject(BlackjackExitService);
 
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  readonly isDashboardRoute = computed(
+    () => this.currentUrl().split('?')[0].split('#')[0] === '/dashboard',
+  );
   readonly credits = this.users.credits;
   readonly isLoggingOut = signal(false);
   readonly logoutError = signal('');
@@ -59,15 +74,43 @@ export class NavBar implements OnInit {
     }
   }
 
+  navigateWithExit(event: Event, path: string): void {
+    event.preventDefault();
+    this.closeMenu();
+    this.blackjackExit.requestExit(() => {
+      void this.router.navigate([path]);
+    });
+  }
+
+  navigateHome(event: Event): void {
+    event.preventDefault();
+    this.closeMenu();
+    this.blackjackExit.requestExit(() => {
+      this.resetLearningSession();
+      void this.router.navigate(['/home'], { replaceUrl: true });
+    });
+  }
+
   async logout(): Promise<void> {
     if (this.isLoggingOut()) return;
+    this.closeMenu();
+    await new Promise<void>((resolve) => {
+      this.blackjackExit.requestExit(
+        () => {
+          void this.performLogout().finally(resolve);
+        },
+        () => resolve(),
+      );
+    });
+  }
+
+  private async performLogout(): Promise<void> {
     this.isLoggingOut.set(true);
     this.logoutError.set('');
 
     try {
       await this.auth.signOut();
       this.users.credits.set(0);
-      this.closeMenu();
       await this.router.navigate(['/auth/login'], { replaceUrl: true });
     } catch {
       this.logoutError.set('Nie udało się zakończyć wylogowania. Spróbuj ponownie.');

@@ -1,30 +1,228 @@
 :host {
   display: block;
-  height: 100%;
   width: 100%;
 }
 
-.leaderboard-card {
-  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  padding: 24px;
+.leaderboard-container {
+  width: min(900px, 95%);
+  margin: 30px auto;
+  padding: 25px;
+  background: #1c1b27;
+  border: 1px solid #343142;
+  border-radius: 14px;
+  color: #f1f0f5;
   box-sizing: border-box;
-  height: 100%;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+}
+
+.leaderboard-title {
+  text-align: center;
+  font-size: 28px;
+  margin: 0 0 25px;
   color: #ffffff;
-  font-family: 'Inter', sans-serif;
+}
+
+.leaderboard-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 25px;
+}
+
+.leaderboard-tabs button {
+  padding: 11px 22px;
+  border: 1px solid #49445c;
+  border-radius: 8px;
+  background: #292735;
+  color: #c9c6d3;
+  font-size: 15px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.leaderboard-tabs button:hover {
+  background: #393449;
+  color: white;
+}
+
+.leaderboard-tabs button.active {
+  background: #7548c8;
+  border-color: #9167e0;
+  color: white;
+}
+
+.leaderboard-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-bottom: 15px;
+  color: #c9c6d3;
+}
+
+.leaderboard-controls select {
+  padding: 8px 12px;
+  background: #292735;
+  border: 1px solid #49445c;
+  border-radius: 6px;
+  color: white;
+  cursor: pointer;
+  outline: none;
+}
+
+.leaderboard-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 8px;
+}
+
+.leaderboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.leaderboard-table th {
+  padding: 14px 16px;
+  background: #302d3d;
+  color: #bba2ed;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.leaderboard-table td {
+  padding: 13px 16px;
+  border-bottom: 1px solid #343142;
+}
+
+.leaderboard-table tbody tr {
+  background: #242230;
+  transition: background 0.2s ease;
+}
+
+.leaderboard-table tbody tr:hover {
+  background: #302d3d;
+}
+
+.leaderboard-table th:first-child,
+.leaderboard-table td:first-child {
+  width: 70px;
+  text-align: center;
+}
+
+.leaderboard-table tr.current-player {
+  background: #44351f;
+  color: #ffda82;
+  font-weight: 600;
+}
+
+.leaderboard-table tr.current-player:hover {
+  background: #574426;
+}
+
+.leaderboard-table tr.player-separator td {
+  border-top: 2px solid #bd9448;
+  border-bottom: none;
+}
+
+.empty-leaderboard,
+.leaderboard-loading {
+  text-align: center;
+  padding: 30px;
+  color: #aaa5b8;
+}
+
+.leaderboard-loading {
+  font-size: 16px;
+}
+
+.leaderboard-pagination {
+  position: relative;
+  width: 100%;
+  margin-top: 25px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .return-button {
-  background-color: #cc0000;
-  color: white;
-  border: none;
-  padding: 10px 20px;
-  border-radius: 8px;
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+
+  padding: 10px 18px;
+  background: rgba(220, 38, 38, 0.8);
+  border-color: rgba(248, 113, 113, 0.35);
+  border-radius: 7px;
+  color: #c9c6d3;
   cursor: pointer;
-  font-size: 1rem;
+  transition: 0.2s ease;
+}
+
+.return-button:hover {
+  background: #dc2626;
+}
+
+.pagination-buttons {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+}
+
+.pagination-buttons span {
+  color: #c9c6d3;
+  white-space: nowrap;
+}
+
+.pagination-buttons button {
+  padding: 10px 18px;
+  background: #7548c8;
+  border: 1px solid #9167e0;
+  border-radius: 7px;
+  color: white;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.pagination-buttons button:hover:not(:disabled) {
+  background: #9065dc;
+}
+
+.pagination-buttons button:disabled {
+  background: #302d3d;
+  border-color: #49445c;
+  color: #777383;
+  cursor: not-allowed;
+}
+@media (max-width: 600px) {
+  .leaderboard-container {
+    padding: 15px;
+  }
+
+  .leaderboard-tabs {
+    flex-direction: column;
+  }
+
+  .leaderboard-tabs button {
+    width: 100%;
+  }
+
+  .leaderboard-controls {
+    justify-content: space-between;
+  }
+
+  .pagination-buttons {
+    gap: 10px;
+  }
+
+  .pagination-buttons button {
+    padding: 9px 12px;
+  }
+
+  .leaderboard-table th,
+  .leaderboard-table td {
+    padding: 11px 10px;
+  }
 }

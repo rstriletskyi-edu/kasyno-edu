@@ -1,0 +1,17 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+
+.transactions-card {
+  flex: 1;
+  min-height: 100%;
+}
+
+.transactions-container {
+  flex: 1;
+  width: 100%;
+  min-height: 240px;
+}

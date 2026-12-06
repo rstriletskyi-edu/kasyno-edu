@@ -1,5 +1,6 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ViewChild, inject, signal } from '@angular/core';
 import { FirebaseAuthService } from '../../services/firebase-auth.service';
+import { GameType as StatsGameKey } from '../../services/user-stats.service';
 import { GameType, GameWindow } from './game-window/game-window';
 
 export interface GameOption {
@@ -8,6 +9,16 @@ export interface GameOption {
   icon: string;
 }
 
+export interface GameDefinition extends GameOption {
+  statsKey: StatsGameKey;
+}
+
+export const GAME_DEFINITIONS: readonly GameDefinition[] = [
+  { id: 'blackjack', statsKey: StatsGameKey.BLACKJACK, name: 'Blackjack', icon: '🃏' },
+  { id: 'roulette', statsKey: StatsGameKey.RULETA, name: 'Ruletka', icon: '🎡' },
+  { id: 'slots', statsKey: StatsGameKey.SLOTS, name: 'Sloty', icon: '🎰' },
+];
+
 @Component({
   imports: [GameWindow],
   selector: 'game-section',
@@ -15,6 +26,8 @@ export interface GameOption {
   templateUrl: './game-section.html',
 })
 export class GameSection {
+  @ViewChild(GameWindow) private gameWindow?: GameWindow;
+
   private readonly auth = inject(FirebaseAuthService);
 
   protected readonly dropdownOpen = signal(false);
@@ -23,11 +36,7 @@ export class GameSection {
   protected readonly error = signal<boolean>(false);
   protected readonly errorMessage = signal<string>('');
 
-  protected readonly games: GameOption[] = [
-    { id: 'blackjack', name: 'Blackjack', icon: '🃏' },
-    { id: 'roulette', name: 'Ruletka', icon: '🎡' },
-    { id: 'slots', name: 'Sloty', icon: '🎰' },
-  ];
+  protected readonly games: readonly GameDefinition[] = GAME_DEFINITIONS;
 
   toggleDropdown(): void {
     this.dropdownOpen.update((open) => !open);
@@ -35,6 +44,21 @@ export class GameSection {
 
   async selectGame(game: GameOption): Promise<void> {
     this.dropdownOpen.set(false);
+
+    if (this.selectedGame()?.id === 'blackjack' && game.id !== 'blackjack') {
+      const canLeave = this.gameWindow?.requestBlackjackExit(() => {
+        void this.applySelectedGame(game);
+      });
+      if (canLeave === false) {
+        return;
+      }
+      return;
+    }
+
+    await this.applySelectedGame(game);
+  }
+
+  private async applySelectedGame(game: GameOption): Promise<void> {
     if (this.loading()) {
       return;
     }

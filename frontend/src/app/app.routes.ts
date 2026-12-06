@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { Homepage } from './components/homepage/homepage';
 import { authGuard } from './guards/auth.guard';
+import { blackjackLeaveGuard } from './guards/blackjack-leave.guard';
 
 const baseTitle: string = 'Kasyno Edu';
 
@@ -11,12 +12,14 @@ export const routes: Routes = [
     title: baseTitle,
     component: Homepage,
     pathMatch: 'full',
+    canDeactivate: [blackjackLeaveGuard],
   },
   {
     path: 'dashboard',
     title: `${baseTitle} - Konto`,
     pathMatch: 'full',
-    loadComponent: () => import('./components/dashboard/dashboard').then((c) => c.Dashboard),
+    loadComponent: () =>
+      import('./components/dashboard-components/dashboard/dashboard').then((c) => c.Dashboard),
     canActivate: [authGuard],
   },
   {
