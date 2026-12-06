@@ -107,10 +107,38 @@
           Double
         </button>
       }
+      <button
+        type="button"
+        class="action-button exit-button"
+        [disabled]="loading()"
+        (click)="requestExit()"
+      >
+        Wyjdź z gry
+      </button>
     }
 
     @if (status === 'finished') {
       <span class="bet-summary">Stawka: {{ betAmount }}</span>
     }
   </footer>
+
+  @if (exitPromptOpen()) {
+    <div class="exit-dialog-backdrop" role="presentation">
+      <div
+        class="exit-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="exit-dialog-title"
+      >
+        <h2 id="exit-dialog-title">Wyjść z aktywnej rundy?</h2>
+        <p>Postawiona stawka nie zostanie zwrócona. Wyjście poddaje obecną rundę.</p>
+        <div class="exit-dialog-actions">
+          <button type="button" class="action-button" (click)="stayInGame()">Zostań</button>
+          <button type="button" class="action-button exit-button" (click)="confirmExit()">
+            Potwierdź wyjście
+          </button>
+        </div>
+      </div>
+    </div>
+  }
 </section>

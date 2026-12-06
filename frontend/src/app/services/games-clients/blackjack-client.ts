@@ -65,4 +65,11 @@ export class BlackjackClient {
       null,
     );
   }
+
+  exit(gameId: string): Observable<BlackjackGameResponse> {
+    return this.http.post<BlackjackGameResponse>(
+      `${environment.apiUrl}/games/blackjack/${gameId}/exit`,
+      null,
+    );
+  }
 }
