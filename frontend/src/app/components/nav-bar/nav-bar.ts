@@ -94,8 +94,13 @@ export class NavBar implements OnInit {
   async logout(): Promise<void> {
     if (this.isLoggingOut()) return;
     this.closeMenu();
-    this.blackjackExit.requestExit(() => {
-      void this.performLogout();
+    await new Promise<void>((resolve) => {
+      this.blackjackExit.requestExit(
+        () => {
+          void this.performLogout().finally(resolve);
+        },
+        () => resolve(),
+      );
     });
   }
 
