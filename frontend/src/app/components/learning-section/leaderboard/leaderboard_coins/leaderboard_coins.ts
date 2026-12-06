@@ -1,28 +1,18 @@
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, output } from '@angular/core';
 
-export interface LeaderboardRecord {
-  userId: string;
-  username: string;
-  rank: number;
-  coins: number;
-  questionsAnswered: number;
-}
+import { LeaderboardRecord } from '../leaderboard-record';
 
-type LeaderboardType = 'coins' | 'questions';
 type PageSize = 20 | 50 | 100;
 
 @Component({
-  imports: [],
-  selector: 'leaderboard',
-  styleUrl: './leaderboard.css',
-  templateUrl: './leaderboard.html',
+  selector: 'leaderboard-coins',
+  standalone: true,
+  templateUrl: './leaderboard_coins.html',
+  styleUrl: './leaderboard_coins.css',
 })
-export class Leaderboard implements OnInit, OnDestroy {
+export class Leaderboard_Coins implements OnInit, OnDestroy {
   constructor(private cdr: ChangeDetectorRef) {}
 
-  leaderboardType: LeaderboardType = 'coins';
-
-  //Jak tu zmienisz nazwy zmiennych to musisz je poprawic tez w HTML'u
   pageSize: PageSize = 20;
   currentPage = 1;
   totalPages = 1;
@@ -34,22 +24,16 @@ export class Leaderboard implements OnInit, OnDestroy {
 
   private allRecords: LeaderboardRecord[] = [];
   private loadTimeout?: ReturnType<typeof setTimeout>;
-  returnToMenuEvent = output<void>();
+
+  readonly returnToMenuEvent = output<void>();
 
   returnToMenu(): void {
     this.returnToMenuEvent.emit();
   }
 
   ngOnInit(): void {
-    console.log('[Leaderboard] Initializing');
-
     this.generateMockData();
-
-    console.log('[Leaderboard] Mock data generated:', this.allRecords.length);
-
     this.loadLeaderboard();
-
-    console.log('[Leaderboard] Loading started');
   }
 
   ngOnDestroy(): void {
@@ -58,10 +42,7 @@ export class Leaderboard implements OnInit, OnDestroy {
     }
   }
 
-  // Generate mock leaderboard data
   private generateMockData(): void {
-    console.time('[Leaderboard] Data generation');
-
     this.allRecords = [];
 
     for (let i = 1; i <= 137; i++) {
@@ -75,23 +56,8 @@ export class Leaderboard implements OnInit, OnDestroy {
         questionsAnswered: Math.floor(10 + ((i * 317) % 1200)),
       });
     }
-
-    console.timeEnd('[Leaderboard] Data generation');
   }
 
-  // Switch between leaderboard types
-  changeLeaderboard(type: LeaderboardType): void {
-    if (this.leaderboardType === type) {
-      return;
-    }
-
-    this.leaderboardType = type;
-    this.currentPage = 1;
-
-    this.loadLeaderboard();
-  }
-
-  // Change number of records displayed per page
   changePageSize(size: number): void {
     if (![20, 50, 100].includes(size)) {
       return;
@@ -99,10 +65,9 @@ export class Leaderboard implements OnInit, OnDestroy {
 
     this.pageSize = size as PageSize;
     this.currentPage = 1;
-
     this.loadLeaderboard();
   }
-  // Navigate to previous page
+
   previousPage(): void {
     if (this.currentPage > 1) {
       this.currentPage--;
@@ -110,7 +75,6 @@ export class Leaderboard implements OnInit, OnDestroy {
     }
   }
 
-  // Navigate to next page
   nextPage(): void {
     if (this.currentPage < this.totalPages) {
       this.currentPage++;
@@ -118,7 +82,6 @@ export class Leaderboard implements OnInit, OnDestroy {
     }
   }
 
-  // Check whether the player is already displayed
   get isPlayerOnCurrentPage(): boolean {
     const playerId = this.playerRecord?.userId;
 
@@ -129,11 +92,7 @@ export class Leaderboard implements OnInit, OnDestroy {
     return this.leaderboard.some((record) => record.userId === playerId);
   }
 
-  // Simulate loading leaderboard data
-
   private loadLeaderboard(): void {
-    console.log('[Leaderboard] loadLeaderboard() called');
-
     this.loading = true;
 
     if (this.loadTimeout) {
@@ -141,17 +100,7 @@ export class Leaderboard implements OnInit, OnDestroy {
     }
 
     this.loadTimeout = setTimeout(() => {
-      console.log('[Leaderboard] Timeout callback executed');
-
-      const sortedRecords = [...this.allRecords].sort((a, b) => {
-        if (this.leaderboardType === 'coins') {
-          return b.coins - a.coins;
-        }
-
-        return b.questionsAnswered - a.questionsAnswered;
-      });
-
-      console.log('[Leaderboard] Records sorted:', sortedRecords.length);
+      const sortedRecords = [...this.allRecords].sort((a, b) => b.coins - a.coins);
 
       const rankedRecords = sortedRecords.map((record, index) => ({
         ...record,
@@ -169,14 +118,8 @@ export class Leaderboard implements OnInit, OnDestroy {
 
       this.leaderboard = rankedRecords.slice(startIndex, startIndex + this.pageSize);
 
-      console.log('[Leaderboard] Page populated:', this.leaderboard.length);
-      console.log('[Leaderboard] Player record:', this.playerRecord);
-      console.log('[Leaderboard] Total pages:', this.totalPages);
-
       this.loading = false;
       this.cdr.detectChanges();
-
-      console.log('[Leaderboard] Loading finished:', this.loading);
     }, 300);
   }
 }

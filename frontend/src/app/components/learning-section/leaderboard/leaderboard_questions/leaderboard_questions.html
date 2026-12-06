@@ -1,0 +1,71 @@
+<div class="leaderboard-container">
+  <h2 class="leaderboard-title">Questions leaderboard</h2>
+
+  <div class="leaderboard-table-wrapper">
+    @if (loading) {
+      <div class="leaderboard-loading">Loading leaderboard...</div>
+    } @else {
+      <table class="leaderboard-table">
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Player</th>
+            <th>Questions answered</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <!-- Current page records -->
+          @for (record of leaderboard; track record.userId) {
+            <tr [class.current-player]="record.userId === playerRecord?.userId">
+              <td>{{ record.rank }}</td>
+              <td>{{ record.username }}</td>
+              <td>{{ record.questionsAnswered }}</td>
+            </tr>
+          }
+
+          <!-- Current player outside the current page -->
+          @if (playerRecord && !isPlayerOnCurrentPage) {
+            <tr class="current-player player-separator">
+              <td>{{ playerRecord.rank }}</td>
+              <td>{{ playerRecord.username }} (You)</td>
+              <td>{{ playerRecord.questionsAnswered }}</td>
+            </tr>
+          }
+
+          @if (leaderboard.length === 0) {
+            <tr>
+              <td colspan="3" class="empty-leaderboard">No leaderboard records found.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+
+  <div class="leaderboard-controls">
+    <label for="pageSize">Records per page:</label>
+
+    <select id="pageSize" [value]="pageSize" (change)="changePageSize(+$any($event.target).value)">
+      <option [value]="20">20</option>
+      <option [value]="50">50</option>
+      <option [value]="100">100</option>
+    </select>
+  </div>
+
+  <div class="leaderboard-pagination">
+    <button class="return-button" type="button" (click)="returnToMenu()">Powrót do menu</button>
+
+    <div class="pagination-buttons">
+      <button type="button" (click)="previousPage()" [disabled]="currentPage <= 1 || loading">
+        Previous
+      </button>
+
+      <span>Page {{ currentPage }} of {{ totalPages }}</span>
+
+      <button type="button" (click)="nextPage()" [disabled]="currentPage >= totalPages || loading">
+        Next
+      </button>
+    </div>
+  </div>
+</div>

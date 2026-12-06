@@ -6,13 +6,14 @@ import {
   computed,
   inject,
   signal,
+  output,
 } from '@angular/core';
 import {
   DisplayCards,
   FLASHCARD_STATE_STORAGE_KEY,
   FlashcardState,
 } from './display-cards/display-cards';
-import { Leaderboard } from './leaderboard/leaderboard';
+import { Leaderboard_Questions } from './leaderboard/leaderboard_questions/leaderboard_questions';
 import { FlashcardBrowser } from './flashcard-browser/flashcard-browser';
 import { LlmEvalService, LlmSessionRequest } from '../../services/llm-eval.service';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -28,7 +29,7 @@ export type LearningView = 'menu' | 'display-cards' | 'leaderboard' | 'flashcard
 export const RESET_LEARNING_SESSION_EVENT = 'reset-learning-session';
 
 @Component({
-  imports: [DisplayCards, Leaderboard, FlashcardBrowser],
+  imports: [DisplayCards, Leaderboard_Questions, FlashcardBrowser],
   selector: 'learning-section',
   styleUrl: './learning-section.css',
   templateUrl: './learning-section.html',
@@ -55,6 +56,8 @@ export class LearningSection implements OnInit, OnDestroy {
   });
 
   readonly activeView = signal<LearningView>('menu');
+  readonly returnToHome = output<void>();
+  readonly openLeaderboards = output<void>();
   readonly displayCardVisible = computed(() => this.activeView() === 'display-cards');
 
   static clearInAppSessionFlag(): void {
@@ -164,12 +167,19 @@ export class LearningSection implements OnInit, OnDestroy {
     });
   }
 
-  goToLeaderboard() {
+  goToLeaderboard(): void {
     this.cancelSessionRequest();
     this.error.set(false);
     this.errorMessage.set('');
     this.activeView.set('leaderboard');
     this.pushSessionHistoryState();
+
+    this.openLeaderboards.emit();
+  }
+
+  returnFromLeaderboard(): void {
+    this.goBackToMenu();
+    this.returnToHome.emit();
   }
 
   goToFlashcardBrowser() {

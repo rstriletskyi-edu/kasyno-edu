@@ -1,22 +1,5 @@
 <div class="leaderboard-container">
-  <h2 class="leaderboard-title">Leaderboard</h2>
-  <div class="leaderboard-tabs">
-    <button
-      type="button"
-      [class.active]="leaderboardType === 'coins'"
-      (click)="changeLeaderboard('coins')"
-    >
-      Coins
-    </button>
-
-    <button
-      type="button"
-      [class.active]="leaderboardType === 'questions'"
-      (click)="changeLeaderboard('questions')"
-    >
-      Questions answered
-    </button>
-  </div>
+  <h2 class="leaderboard-title">Coins leaderboard</h2>
 
   <div class="leaderboard-table-wrapper">
     @if (loading) {
@@ -27,12 +10,7 @@
           <tr>
             <th>Rank</th>
             <th>Player</th>
-
-            @if (leaderboardType === 'coins') {
-              <th>Coins</th>
-            } @else {
-              <th>Questions answered</th>
-            }
+            <th>Coins</th>
           </tr>
         </thead>
 
@@ -42,25 +20,16 @@
             <tr [class.current-player]="record.userId === playerRecord?.userId">
               <td>{{ record.rank }}</td>
               <td>{{ record.username }}</td>
-
-              @if (leaderboardType === 'coins') {
-                <td>{{ record.coins }}</td>
-              } @else {
-                <td>{{ record.questionsAnswered }}</td>
-              }
+              <td>{{ record.coins }}</td>
             </tr>
           }
 
+          <!-- Current player outside the current page -->
           @if (playerRecord && !isPlayerOnCurrentPage) {
             <tr class="current-player player-separator">
               <td>{{ playerRecord.rank }}</td>
               <td>{{ playerRecord.username }} (You)</td>
-
-              @if (leaderboardType === 'coins') {
-                <td>{{ playerRecord.coins }}</td>
-              } @else {
-                <td>{{ playerRecord.questionsAnswered }}</td>
-              }
+              <td>{{ playerRecord.coins }}</td>
             </tr>
           }
 
@@ -86,12 +55,13 @@
 
   <div class="leaderboard-pagination">
     <button class="return-button" type="button" (click)="returnToMenu()">Powrót do menu</button>
+
     <div class="pagination-buttons">
       <button type="button" (click)="previousPage()" [disabled]="currentPage <= 1 || loading">
         Previous
       </button>
 
-      <span> Page {{ currentPage }} of {{ totalPages }} </span>
+      <span>Page {{ currentPage }} of {{ totalPages }}</span>
 
       <button type="button" (click)="nextPage()" [disabled]="currentPage >= totalPages || loading">
         Next
