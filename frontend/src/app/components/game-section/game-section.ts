@@ -1,7 +1,8 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, input, OnChanges, signal, SimpleChanges } from '@angular/core';
 import { FirebaseAuthService } from '../../services/firebase-auth.service';
 import { GameType as StatsGameKey } from '../../services/user-stats.service';
 import { GameType, GameWindow } from './game-window/game-window';
+import { Leaderboard_Coins } from '../learning-section/leaderboard/leaderboard_coins/leaderboard_coins';
 
 export interface GameOption {
   id: GameType;
@@ -19,20 +20,47 @@ export const GAME_DEFINITIONS: readonly GameDefinition[] = [
   { id: 'slots', statsKey: StatsGameKey.SLOTS, name: 'Sloty', icon: '🎰' },
 ];
 
+export type GameSectionView = 'menu' | 'leaderboard-coins';
+
 @Component({
-  imports: [GameWindow],
+  imports: [GameWindow, Leaderboard_Coins],
   selector: 'game-section',
   styleUrl: './game-section.css',
   templateUrl: './game-section.html',
 })
-export class GameSection {
+export class GameSection implements OnChanges {
   private readonly auth = inject(FirebaseAuthService);
 
   protected readonly dropdownOpen = signal(false);
+  protected readonly activeView = signal<GameSectionView>('menu');
   protected readonly selectedGame = signal<GameOption | null>(null);
   protected readonly loading = signal<boolean>(false);
   protected readonly error = signal<boolean>(false);
   protected readonly errorMessage = signal<string>('');
+  readonly resetView = input(false);
+  readonly openLeaderboardView = input(false);
+
+  ngOnChanges(changes: SimpleChanges): void {
+
+    if (changes['openLeaderboardView']) {
+        this.openLeaderboard();
+
+    }
+    if (changes['resetView']) {
+      this.returnToMenu();
+    }
+  }
+
+  returnToMenu(): void {
+    this.activeView.set('menu');
+    this.selectedGame.set(null);
+    this.error.set(false);
+    this.errorMessage.set('');
+  }
+
+  openLeaderboard(): void {
+    this.activeView.set('leaderboard-coins');
+  }
 
   protected readonly games: readonly GameDefinition[] = GAME_DEFINITIONS;
 

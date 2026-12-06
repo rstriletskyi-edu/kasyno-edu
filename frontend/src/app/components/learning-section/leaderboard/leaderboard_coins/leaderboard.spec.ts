@@ -1,16 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Leaderboard } from './leaderboard';
+import { Leaderboard_Coins } from './leaderboard_coins';
 
-describe('Leaderboard', () => {
-  let component: Leaderboard;
-  let fixture: ComponentFixture<Leaderboard>;
+describe('Leaderboard_Coins', () => {
+  let component: Leaderboard_Coins;
+  let fixture: ComponentFixture<Leaderboard_Coins>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [Leaderboard],
+      imports: [Leaderboard_Coins],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(Leaderboard);
+    fixture = TestBed.createComponent(Leaderboard_Coins);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

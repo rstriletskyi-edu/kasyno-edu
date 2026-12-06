@@ -1,5 +1,10 @@
 <div class="split-view">
-  <learning-section />
+  <learning-section
+    (returnToHome)="returnBothToMenu()"
+    (openLeaderboards)="openBothLeaderboards()"
+  />
+
   <div class="horizontal-separator"></div>
-  <game-section />
+
+  <game-section [resetView]="resetGameView()" [openLeaderboardView]="openGameLeaderboard()" />
 </div>
