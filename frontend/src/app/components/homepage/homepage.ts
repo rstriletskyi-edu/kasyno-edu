@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, ViewChild } from '@angular/core';
 import { GameSection } from '../game-section/game-section';
 import { LearningSection } from '../learning-section/learning-section';
 @Component({
@@ -7,4 +7,14 @@ import { LearningSection } from '../learning-section/learning-section';
   styleUrl: './homepage.css',
   templateUrl: './homepage.html',
 })
-export class Homepage {}
+export class Homepage {
+  @ViewChild(GameSection) gameSection!: GameSection;
+
+  openBothLeaderboards(): void {
+    this.gameSection.openLeaderboard();
+  }
+
+  returnBothToMenu(): void {
+    this.gameSection.returnToMenu();
+  }
+}

@@ -1,6 +1,6 @@
 @switch (activeView()) {
   @case ('leaderboard') {
-    <leaderboard (returnToMenuEvent)="goBackToMenu()"></leaderboard>
+    <leaderboard-questions (returnToMenuEvent)="returnFromLeaderboard()" />
   }
   @case ('flashcard-browser') {
     <flashcard-browser (returnToMenuEvent)="goBackToMenu()"></flashcard-browser>

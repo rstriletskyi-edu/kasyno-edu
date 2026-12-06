@@ -1,46 +1,58 @@
-<div class="game-card">
-  <div class="card-header">
-    <div class="icon-wrapper">
-      <span>🎰</span>
-    </div>
-    <h2>Kasyno &amp; Gry</h2>
-  </div>
+@switch (activeView()) {
+  @case ('leaderboard-coins') {
+    <leaderboard-coins (returnToMenuEvent)="returnFromLeaderboard()" />
+  }
+  @default {
+    <div class="game-card">
+      <div class="card-header">
+        <div class="icon-wrapper">
+          <span>🎰</span>
+        </div>
+        <h2>Kasyno &amp; Gry</h2>
+      </div>
 
-  <p class="description">
-    Wybierz grę i sprawdź swoje szczęście! Przepal efekty swojej nauki! Dbaj o złe nawyki!
-  </p>
+      <p class="description">
+        Wybierz grę i sprawdź swoje szczęście! Przepal efekty swojej nauki! Dbaj o złe nawyki!
+      </p>
 
-  <div class="dropdown-wrapper">
-    <button type="button" class="dropdown-toggle" [disabled]="loading()" (click)="toggleDropdown()">
-      @if (selectedGame(); as game) {
-        <span>{{ game.icon }} {{ game.name }}</span>
-      } @else {
-        <span>Wybierz grę 🎲</span>
-      }
-      <span class="dropdown-arrow" [class.open]="dropdownOpen()">▾</span>
-    </button>
-    @if (dropdownOpen()) {
-      <ul class="dropdown-menu">
-        @for (game of games; track game.id) {
-          <li class="dropdown-item">
-            <button
-              type="button"
-              [class.active]="selectedGame()?.id === game.id"
-              (click)="selectGame(game)"
-            >
-              {{ game.icon }} {{ game.name }}
-            </button>
-          </li>
+      <div class="dropdown-wrapper">
+        <button
+          type="button"
+          class="dropdown-toggle"
+          [disabled]="loading()"
+          (click)="toggleDropdown()"
+        >
+          @if (selectedGame(); as game) {
+            <span>{{ game.icon }} {{ game.name }}</span>
+          } @else {
+            <span>Wybierz grę 🎲</span>
+          }
+          <span class="dropdown-arrow" [class.open]="dropdownOpen()">▾</span>
+        </button>
+        @if (dropdownOpen()) {
+          <ul class="dropdown-menu">
+            @for (game of games; track game.id) {
+              <li class="dropdown-item">
+                <button
+                  type="button"
+                  [class.active]="selectedGame()?.id === game.id"
+                  (click)="selectGame(game)"
+                >
+                  {{ game.icon }} {{ game.name }}
+                </button>
+              </li>
+            }
+          </ul>
         }
-      </ul>
-    }
-  </div>
+      </div>
 
-  @if (error()) {
-    <div class="error-banner" role="alert">
-      <p>{{ errorMessage() }}</p>
+      @if (error()) {
+        <div class="error-banner" role="alert">
+          <p>{{ errorMessage() }}</p>
+        </div>
+      }
+
+      <game-window [selectedGame]="selectedGame()?.id ?? null" />
     </div>
   }
-
-  <game-window [selectedGame]="selectedGame()?.id ?? null" />
-</div>
+}

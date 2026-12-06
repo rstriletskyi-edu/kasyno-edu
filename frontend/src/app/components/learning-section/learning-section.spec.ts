@@ -156,7 +156,7 @@ describe('LearningSection', () => {
     component.goToLeaderboard();
     fixture.detectChanges();
     expect(component.activeView()).toBe('leaderboard');
-    expect(fixture.nativeElement.querySelector('leaderboard')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('leaderboard-questions')).toBeTruthy();
 
     component.goBackToMenu();
     fixture.detectChanges();
