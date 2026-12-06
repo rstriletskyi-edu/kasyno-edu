@@ -1,6 +1,6 @@
 @switch (activeView()) {
   @case ('leaderboard-coins') {
-    <leaderboard-coins (returnToMenuEvent)="returnToMenu()" />
+    <leaderboard-coins (returnToMenuEvent)="returnFromLeaderboard()" />
   }
   @default {
     <div class="game-card">

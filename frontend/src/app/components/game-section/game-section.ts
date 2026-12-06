@@ -1,4 +1,4 @@
-import { Component, inject, input, OnChanges, signal, SimpleChanges } from '@angular/core';
+import { Component, inject, input, signal, output, ViewChild } from '@angular/core';
 import { FirebaseAuthService } from '../../services/firebase-auth.service';
 import { GameType as StatsGameKey } from '../../services/user-stats.service';
 import { GameType, GameWindow } from './game-window/game-window';
@@ -28,7 +28,8 @@ export type GameSectionView = 'menu' | 'leaderboard-coins';
   styleUrl: './game-section.css',
   templateUrl: './game-section.html',
 })
-export class GameSection implements OnChanges {
+export class GameSection {
+  @ViewChild(GameWindow) private readonly gameWindow?: GameWindow;
   private readonly auth = inject(FirebaseAuthService);
 
   protected readonly dropdownOpen = signal(false);
@@ -37,19 +38,7 @@ export class GameSection implements OnChanges {
   protected readonly loading = signal<boolean>(false);
   protected readonly error = signal<boolean>(false);
   protected readonly errorMessage = signal<string>('');
-  readonly resetView = input(false);
-  readonly openLeaderboardView = input(false);
-
-  ngOnChanges(changes: SimpleChanges): void {
-
-    if (changes['openLeaderboardView']) {
-        this.openLeaderboard();
-
-    }
-    if (changes['resetView']) {
-      this.returnToMenu();
-    }
-  }
+  readonly returnToHome = output<void>();
 
   returnToMenu(): void {
     this.activeView.set('menu');
@@ -60,6 +49,11 @@ export class GameSection implements OnChanges {
 
   openLeaderboard(): void {
     this.activeView.set('leaderboard-coins');
+  }
+
+  returnFromLeaderboard(): void {
+    this.returnToMenu();
+    this.returnToHome.emit();
   }
 
   protected readonly games: readonly GameDefinition[] = GAME_DEFINITIONS;

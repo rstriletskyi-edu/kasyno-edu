@@ -1,4 +1,4 @@
-import { Component, signal, output } from '@angular/core';
+import { Component, ViewChild } from '@angular/core';
 import { GameSection } from '../game-section/game-section';
 import { LearningSection } from '../learning-section/learning-section';
 @Component({
@@ -8,13 +8,13 @@ import { LearningSection } from '../learning-section/learning-section';
   templateUrl: './homepage.html',
 })
 export class Homepage {
-  readonly resetGameView = signal(false);
-  readonly openGameLeaderboard = signal(false);
+  @ViewChild(GameSection) gameSection!: GameSection;
+
+  openBothLeaderboards(): void {
+    this.gameSection.openLeaderboard();
+  }
 
   returnBothToMenu(): void {
-    this.resetGameView.update((value) => !value);
-  }
-  openBothLeaderboards(): void {
-    this.openGameLeaderboard.update((value) => !value);
+    this.gameSection.returnToMenu();
   }
 }
