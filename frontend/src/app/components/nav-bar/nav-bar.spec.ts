@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NavBar } from './nav-bar';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
+import { CurrentUserService } from '../../services/current-user.service';
 import { FirebaseAuthService } from '../../services/firebase-auth.service';
 import { FLASHCARD_STATE_STORAGE_KEY } from '../learning-section/display-cards/display-cards';
 import { RESET_LEARNING_SESSION_EVENT } from '../learning-section/learning-section';
@@ -21,6 +23,7 @@ describe('NavBar', () => {
           { path: 'dashboard', children: [] },
         ]),
         { provide: FirebaseAuthService, useValue: { signOut } },
+        { provide: CurrentUserService, useValue: { credits: signal(0), refreshCredits: vi.fn() } },
       ],
       imports: [NavBar],
     }).compileComponents();

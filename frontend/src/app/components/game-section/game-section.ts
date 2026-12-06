@@ -70,6 +70,21 @@ export class GameSection implements OnChanges {
 
   async selectGame(game: GameOption): Promise<void> {
     this.dropdownOpen.set(false);
+
+    if (this.selectedGame()?.id === 'blackjack' && game.id !== 'blackjack') {
+      const canLeave = this.gameWindow?.requestBlackjackExit(() => {
+        void this.applySelectedGame(game);
+      });
+      if (canLeave === false) {
+        return;
+      }
+      return;
+    }
+
+    await this.applySelectedGame(game);
+  }
+
+  private async applySelectedGame(game: GameOption): Promise<void> {
     if (this.loading()) {
       return;
     }
