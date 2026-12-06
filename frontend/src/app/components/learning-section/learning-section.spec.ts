@@ -19,6 +19,7 @@ describe('LearningSection', () => {
   let flashcardsServiceMock: {
     getRandomFlashcard: ReturnType<typeof vi.fn>;
     getConcreteFlashcard: ReturnType<typeof vi.fn>;
+    getFlashcards: ReturnType<typeof vi.fn>;
   };
   let sessionStorageService: SessionStorageService;
 
@@ -48,6 +49,15 @@ describe('LearningSection', () => {
           question: 'Pytanie 1',
           expected_answer: 'Odpowiedź 1',
           category: 'Ogólne',
+        }),
+      ),
+      getFlashcards: vi.fn().mockReturnValue(
+        of({
+          items: [],
+          page: 1,
+          page_size: 10,
+          total: 0,
+          total_pages: 0,
         }),
       ),
     };
@@ -199,6 +209,9 @@ describe('LearningSection', () => {
     expect(fixture.nativeElement.querySelector('display-cards')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.start-button')).toBeNull();
     expect(fixture.nativeElement.querySelector('.leaderboard-button')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.browse-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.learning-card > .button-wrapper')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.learning-card > .button-wrapper .browse-button'),
+    ).toBeNull();
   });
 });
