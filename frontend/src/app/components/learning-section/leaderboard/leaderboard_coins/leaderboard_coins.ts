@@ -1,6 +1,12 @@
-import { ChangeDetectorRef, Component, OnDestroy, OnInit, output } from '@angular/core';
+import { Component, OnInit, output } from '@angular/core';
+import { DatePipe } from '@angular/common';
 
 import { LeaderboardRecord } from '../leaderboard-record';
+import {
+  LeaderboardService,
+  LeaderboardResponse,
+  LeaderboardEntry,
+} from '../../../../services/leaderboard.service';
 
 type PageSize = 20 | 50 | 100;
 
@@ -9,9 +15,10 @@ type PageSize = 20 | 50 | 100;
   standalone: true,
   templateUrl: './leaderboard_coins.html',
   styleUrl: './leaderboard_coins.css',
+  imports: [DatePipe],
 })
-export class Leaderboard_Coins implements OnInit, OnDestroy {
-  constructor(private cdr: ChangeDetectorRef) {}
+export class Leaderboard_Coins implements OnInit {
+  constructor(private leaderboardService: LeaderboardService) {}
 
   pageSize: PageSize = 20;
   currentPage = 1;
@@ -21,41 +28,19 @@ export class Leaderboard_Coins implements OnInit, OnDestroy {
   playerRecord: LeaderboardRecord | null = null;
 
   loading = true;
+  error: string | null = null;
+  updatedAt: string | null = null;
 
   private allRecords: LeaderboardRecord[] = [];
-  private loadTimeout?: ReturnType<typeof setTimeout>;
 
   readonly returnToMenuEvent = output<void>();
 
-  returnToMenu(): void {
-    this.returnToMenuEvent.emit();
-  }
-
   ngOnInit(): void {
-    this.generateMockData();
     this.loadLeaderboard();
   }
 
-  ngOnDestroy(): void {
-    if (this.loadTimeout) {
-      clearTimeout(this.loadTimeout);
-    }
-  }
-
-  private generateMockData(): void {
-    this.allRecords = [];
-
-    for (let i = 1; i <= 137; i++) {
-      const isPlayer = i === 73;
-
-      this.allRecords.push({
-        userId: isPlayer ? 'current-player' : `user-${i}`,
-        username: isPlayer ? 'You' : `Player${i.toString().padStart(3, '0')}`,
-        rank: 0,
-        coins: Math.floor(100 + ((i * 7919) % 15000)),
-        questionsAnswered: Math.floor(10 + ((i * 317) % 1200)),
-      });
-    }
+  returnToMenu(): void {
+    this.returnToMenuEvent.emit();
   }
 
   changePageSize(size: number): void {
@@ -65,61 +50,81 @@ export class Leaderboard_Coins implements OnInit, OnDestroy {
 
     this.pageSize = size as PageSize;
     this.currentPage = 1;
-    this.loadLeaderboard();
+    this.updatePage();
   }
 
   previousPage(): void {
     if (this.currentPage > 1) {
       this.currentPage--;
-      this.loadLeaderboard();
+      this.updatePage();
     }
   }
 
   nextPage(): void {
     if (this.currentPage < this.totalPages) {
       this.currentPage++;
-      this.loadLeaderboard();
+      this.updatePage();
     }
   }
 
-  get isPlayerOnCurrentPage(): boolean {
-    const playerId = this.playerRecord?.userId;
+  retry(): void {
+    this.loadLeaderboard();
+  }
 
-    if (!playerId) {
+  get isPlayerOnCurrentPage(): boolean {
+    const playerRank = this.playerRecord?.rank;
+
+    if (playerRank === undefined) {
       return false;
     }
 
-    return this.leaderboard.some((record) => record.userId === playerId);
+    return this.leaderboard.some((record) => record.rank === playerRank);
   }
 
   private loadLeaderboard(): void {
     this.loading = true;
+    this.error = null;
 
-    if (this.loadTimeout) {
-      clearTimeout(this.loadTimeout);
-    }
+    this.leaderboardService.getCreditsLeaderboard(100).subscribe({
+      next: (response: LeaderboardResponse) => {
+        this.allRecords = response.entries.map((entry) => ({
+          rank: entry.rank,
+          username: entry.display_name,
+          value: entry.value,
+          isCurrentUser: entry.is_current_user,
+        }));
 
-    this.loadTimeout = setTimeout(() => {
-      const sortedRecords = [...this.allRecords].sort((a, b) => b.coins - a.coins);
+        this.playerRecord = response.current_user
+          ? {
+              rank: response.current_user.rank,
+              username: response.current_user.display_name,
+              value: response.current_user.value,
+              isCurrentUser: true,
+            }
+          : (this.allRecords.find((record) => record.isCurrentUser) ?? null);
 
-      const rankedRecords = sortedRecords.map((record, index) => ({
-        ...record,
-        rank: index + 1,
-      }));
+        this.updatedAt = response.updated_at;
+        this.updatePage();
+        this.loading = false;
+      },
+      error: (err) => {
+        console.error('Error loading credits leaderboard:', err);
+        this.error = 'Nie udało się pobrać rankingu żetonów.';
+        this.allRecords = [];
+        this.leaderboard = [];
+        this.playerRecord = null;
+        this.loading = false;
+      },
+    });
+  }
 
-      this.playerRecord =
-        rankedRecords.find((record) => record.userId === 'current-player') ?? null;
+  private updatePage(): void {
+    this.totalPages = Math.max(1, Math.ceil(this.allRecords.length / this.pageSize));
 
-      this.totalPages = Math.ceil(rankedRecords.length / this.pageSize);
+    this.currentPage = Math.min(Math.max(1, this.currentPage), this.totalPages);
 
-      this.currentPage = Math.min(Math.max(1, this.currentPage), this.totalPages);
+    const startIndex = (this.currentPage - 1) * this.pageSize;
 
-      const startIndex = (this.currentPage - 1) * this.pageSize;
-
-      this.leaderboard = rankedRecords.slice(startIndex, startIndex + this.pageSize);
-
-      this.loading = false;
-      this.cdr.detectChanges();
-    }, 300);
+    this.leaderboard = this.allRecords.slice(startIndex, startIndex + this.pageSize);
   }
 }
