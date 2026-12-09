@@ -36,13 +36,15 @@ export class NavBar implements OnInit {
   readonly isDashboardRoute = computed(
     () => this.currentUrl().split('?')[0].split('#')[0] === '/dashboard',
   );
+
+  readonly userSignedIn = this.users.isSignedIn;
   readonly credits = this.users.credits;
   readonly isLoggingOut = signal(false);
   readonly logoutError = signal('');
   readonly menuOpen = signal(false);
 
   ngOnInit(): void {
-    this.users.refreshCredits();
+    this.users.getMe().subscribe({ error: () => this.users.clearMe() });
   }
 
   toggleMenu(): void {
@@ -110,7 +112,7 @@ export class NavBar implements OnInit {
 
     try {
       await this.auth.signOut();
-      this.users.credits.set(0);
+      this.users.clearMe();
       await this.router.navigate(['/auth/login'], { replaceUrl: true });
     } catch {
       this.logoutError.set('Nie udało się zakończyć wylogowania. Spróbuj ponownie.');

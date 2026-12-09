@@ -238,7 +238,7 @@ export class Slots implements OnInit, OnDestroy {
 
           this.result.set(response);
           this.balance.set(response.new_balance);
-          this.users.credits.set(response.new_balance);
+          this.users.updateCredits(response.new_balance);
           this.spinning.set(false);
         }
       }, index * 450);

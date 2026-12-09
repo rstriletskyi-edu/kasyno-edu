@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NavBar } from './nav-bar';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
+import { of } from 'rxjs';
 import { CurrentUserService } from '../../services/current-user.service';
 import { FirebaseAuthService } from '../../services/firebase-auth.service';
 import { FLASHCARD_STATE_STORAGE_KEY } from '../learning-section/display-cards/display-cards';
@@ -13,9 +14,11 @@ describe('NavBar', () => {
   let fixture: ComponentFixture<NavBar>;
   let signOut: ReturnType<typeof vi.fn>;
   let navigate: ReturnType<typeof vi.spyOn>;
+  const isSignedIn = signal(true);
 
   beforeEach(async () => {
     signOut = vi.fn().mockResolvedValue(undefined);
+    isSignedIn.set(true);
     await TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -23,7 +26,13 @@ describe('NavBar', () => {
           { path: 'dashboard', children: [] },
         ]),
         { provide: FirebaseAuthService, useValue: { signOut } },
-        { provide: CurrentUserService, useValue: { credits: signal(0), refreshCredits: vi.fn() } },
+        { provide: CurrentUserService, useValue: {
+        credits: signal(0),
+        isSignedIn,
+        getMe: vi.fn().mockReturnValue(of({ profile: { credits: 0 } })),
+        clearMe: vi.fn(),
+      },
+    },
       ],
       imports: [NavBar],
     }).compileComponents();
@@ -138,5 +147,21 @@ describe('NavBar', () => {
     await router.navigateByUrl('/dashboard');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.nav-wallet')).toBeNull();
+  });
+
+  it('hides wallet and logout for a signed-out user and reacts to state changes', async () => {
+    const router = TestBed.inject(Router);
+    navigate.mockRestore();
+    await router.navigateByUrl('/home');
+
+    isSignedIn.set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.nav-wallet')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.logout-btn')).toBeNull();
+
+    isSignedIn.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.nav-wallet')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.logout-btn')).not.toBeNull();
   });
 });

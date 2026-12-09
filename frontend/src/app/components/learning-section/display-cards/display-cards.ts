@@ -365,7 +365,7 @@ export class DisplayCards implements OnInit, OnDestroy {
             explanation: evaluation.explanation,
           };
           this.answerAnalysis.set(analysis);
-          this.users.refreshCredits();
+          this.users.getMe().subscribe({ error: () => undefined });
           this.usedIds.update((ids) => (ids.includes(card.id) ? ids : [...ids, card.id]));
           this.evaluating.set(false);
           this.loading.set(false);

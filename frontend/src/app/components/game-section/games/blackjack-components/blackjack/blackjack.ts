@@ -120,7 +120,7 @@ export class Blackjack implements OnInit {
       next: (game) => {
         this.game.set(game);
         this.balance.set(game.new_balance);
-        this.users.credits.set(game.new_balance);
+        this.users.updateCredits(game.new_balance);
         this.loading.set(false);
         onCompleted?.();
       },

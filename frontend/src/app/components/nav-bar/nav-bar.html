@@ -4,7 +4,7 @@
     <span class="logo-text">Kasyno Edu</span>
   </a>
 
-  @if (!isDashboardRoute()) {
+  @if (userSignedIn() && !isDashboardRoute()) {
     <div class="nav-wallet">
       <span class="wallet-label">Żetony:</span>
       <span class="wallet-amount">{{ credits() }} 🪙</span>
@@ -33,13 +33,16 @@
         >⚙️ Ustawienia</a
       >
     </div>
-    <div class="log-out">
-      <button type="button" class="logout-btn" (click)="logout()" [disabled]="isLoggingOut()">
-        {{ isLoggingOut() ? 'Wylogowywanie…' : 'Wyloguj' }}
-      </button>
-      @if (logoutError()) {
-        <p class="logout-error" role="alert">{{ logoutError() }}</p>
-      }
-    </div>
+    
+    @if (userSignedIn()) {
+      <div class="log-out">
+        <button type="button" class="logout-btn" (click)="logout()" [disabled]="isLoggingOut()">
+          {{ isLoggingOut() ? 'Wylogowywanie…' : 'Wyloguj' }}
+        </button>
+        @if (logoutError()) {
+          <p class="logout-error" role="alert">{{ logoutError() }}</p>
+        }
+      </div>
+    }
   </div>
 </nav>

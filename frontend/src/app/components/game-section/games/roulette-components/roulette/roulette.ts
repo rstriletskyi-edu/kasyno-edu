@@ -245,7 +245,7 @@ export class Roulette implements OnInit {
         next: (result) => {
           this.roundResult.set(result);
           this.balance.set(result.new_balance);
-          this.users.credits.set(result.new_balance);
+          this.users.updateCredits(result.new_balance);
         },
         error: (error: HttpErrorResponse) => {
           this.waitingForResult.set(false);

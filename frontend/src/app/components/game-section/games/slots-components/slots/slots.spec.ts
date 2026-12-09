@@ -34,7 +34,7 @@ describe('Slots', () => {
           provide: CurrentUserService,
           useValue: {
             getMe: vi.fn().mockReturnValue(of({ profile: { credits: 500 } })),
-            credits: { set: vi.fn() },
+            updateCredits: vi.fn(),
           },
         },
       ],

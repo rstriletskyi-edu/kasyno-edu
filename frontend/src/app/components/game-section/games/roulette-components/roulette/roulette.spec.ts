@@ -33,14 +33,14 @@ describe('Roulette', () => {
   let fixture: ComponentFixture<Roulette>;
   let spinResponse: Subject<RuletaSpinResponse>;
   let client: { spin: ReturnType<typeof vi.fn> };
-  let users: { getMe: ReturnType<typeof vi.fn>; credits: { set: ReturnType<typeof vi.fn> } };
+  let users: { getMe: ReturnType<typeof vi.fn>; updateCredits: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     spinResponse = new Subject<RuletaSpinResponse>();
     client = { spin: vi.fn().mockReturnValue(spinResponse.asObservable()) };
     users = {
       getMe: vi.fn().mockReturnValue(of({ profile: { credits: 500 } })),
-      credits: { set: vi.fn() },
+      updateCredits: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -104,7 +104,7 @@ describe('Roulette', () => {
     expect(text).toContain('green');
     expect(text).toContain('You lost');
     expect(text).toContain('490 credits');
-    expect(users.credits.set).toHaveBeenCalledWith(490);
+    expect(users.updateCredits).toHaveBeenCalledWith(490);
   });
 
   it('aligns the backend winning number under the fixed pointer', async () => {
