@@ -1,26 +1,28 @@
 <div class="leaderboard-container">
-  <h2 class="leaderboard-title">Coins leaderboard</h2>
+  <h2 class="leaderboard-title">Ranking żetonów</h2>
 
   @if (updatedAt) {
-    <p class="leaderboard-loading">Last updated: {{ updatedAt | date: 'dd.MM.yyyy HH:mm' }}</p>
+    <p class="leaderboard-loading">
+      Ostatnia aktualizacja: {{ updatedAt | date: 'dd.MM.yyyy HH:mm' }}
+    </p>
   }
 
   <div class="leaderboard-table-wrapper">
     @if (loading) {
-      <div class="leaderboard-loading">Loading leaderboard...</div>
+      <div class="leaderboard-loading">Ładowanie rankingu…</div>
     } @else if (error) {
       <div class="empty-leaderboard">
         {{ error }}
         <br />
-        <button type="button" (click)="retry()">Try again</button>
+        <button type="button" (click)="retry()">Spróbuj ponownie</button>
       </div>
     } @else {
       <table class="leaderboard-table">
         <thead>
           <tr>
-            <th>Rank</th>
-            <th>Player</th>
-            <th>Coins</th>
+            <th>Miejsce</th>
+            <th>Gracz</th>
+            <th>Żetony</th>
           </tr>
         </thead>
 
@@ -36,14 +38,14 @@
           @if (playerRecord && !isPlayerOnCurrentPage) {
             <tr class="current-player player-separator">
               <td>{{ playerRecord.rank }}</td>
-              <td>{{ playerRecord.username }} (You)</td>
+              <td>{{ playerRecord.username }} (Ty)</td>
               <td>{{ playerRecord.value }}</td>
             </tr>
           }
 
           @if (leaderboard.length === 0 && !playerRecord) {
             <tr>
-              <td colspan="3" class="empty-leaderboard">No leaderboard records found.</td>
+              <td colspan="3" class="empty-leaderboard">Brak wyników w rankingu.</td>
             </tr>
           }
         </tbody>
@@ -52,7 +54,7 @@
   </div>
 
   <div class="leaderboard-controls">
-    <label for="coinsPageSize">Records per page:</label>
+    <label for="coinsPageSize">Wyników na stronie:</label>
 
     <select
       id="coinsPageSize"
@@ -70,13 +72,13 @@
 
     <div class="pagination-buttons">
       <button type="button" (click)="previousPage()" [disabled]="currentPage <= 1 || loading">
-        Previous
+        Poprzednia
       </button>
 
-      <span>Page {{ currentPage }} of {{ totalPages }}</span>
+      <span>Strona {{ currentPage }} z {{ totalPages }}</span>
 
       <button type="button" (click)="nextPage()" [disabled]="currentPage >= totalPages || loading">
-        Next
+        Następna
       </button>
     </div>
   </div>

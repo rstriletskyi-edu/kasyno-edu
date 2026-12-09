@@ -22,7 +22,11 @@
             <div class="reel-strip" [class.is-rolling]="reelRolling()[$index]">
               @for (symbol of reelStrips()[$index]; track $index) {
                 <span class="reel-symbol">
-                  <img [src]="symbolIcon(symbol)" [alt]="symbol" class="symbol-icon" />
+                  <img
+                    [src]="symbolIcon(symbol)"
+                    [alt]="symbolFor(symbol)?.label ?? symbol"
+                    class="symbol-icon"
+                  />
                 </span>
               }
             </div>
@@ -53,7 +57,7 @@
     }
 
     <button type="button" class="spin-button" [disabled]="!canSpin" (click)="spin()">
-      {{ spinning() ? 'Kręcenie…' : 'SPIN' }}
+      {{ spinning() ? 'Kręcenie…' : 'Zakręć' }}
     </button>
 
     @if (errorMessage()) {
@@ -62,7 +66,7 @@
 
     @if (result(); as spinResult) {
       <section class="result">
-        <h2>{{ spinResult.won ? 'Wygrana!' : 'Brak wygranej' }}</h2>
+        <h2>{{ spinResult.won ? 'Wygrana!' : 'Porażka' }}</h2>
 
         <p>
           Wypłata:

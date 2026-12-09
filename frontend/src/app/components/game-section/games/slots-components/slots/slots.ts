@@ -166,7 +166,7 @@ export class Slots implements OnInit {
           this.clearAnimationTimers();
           this.reelRolling.set(this.reels().map(() => false));
           this.spinning.set(false);
-          this.errorMessage.set('Error processing spin result.');
+          this.errorMessage.set('Błąd przetwarzania wyniku obrotu.');
         }
       },
       error: (error: unknown) => {

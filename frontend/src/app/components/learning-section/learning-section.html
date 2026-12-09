@@ -15,7 +15,7 @@
       </div>
 
       <p class="description">
-        Zdobywaj wiedzę, rozwiązuj quizy i zgarniaj dodatkowe darmowe żetony na grę!
+        Udzielaj odpowiedzi na pytania i zdobądź żetony na grę!
       </p>
 
       @if (displayCardVisible()) {
@@ -41,10 +41,10 @@
             {{ loading() ? 'Rozpoczynanie...' : 'Rozpocznij naukę' }}
           </button>
           <button class="leaderboard-button" type="button" (click)="goToLeaderboard()">
-            <span> Tabela liderów </span>
+            <span> Rankingi </span>
           </button>
           <button class="browse-button" type="button" (click)="goToFlashcardBrowser()">
-            <span> Przeglądaj fiszki </span>
+            <span> Przeglądaj pytania </span>
           </button>
         </div>
       }

@@ -101,9 +101,9 @@ describe('Roulette', () => {
 
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('0');
-    expect(text).toContain('green');
-    expect(text).toContain('You lost');
-    expect(text).toContain('490 credits');
+    expect(text).toContain('Zielone');
+    expect(text).toContain('Przegrana');
+    expect(text).toContain('490 żetonów');
     expect(users.updateCredits).toHaveBeenCalledWith(490);
   });
 
@@ -156,7 +156,7 @@ describe('Roulette', () => {
       .dispatchEvent(createTransformTransitionEnd());
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Waiting for the server result');
+    expect(fixture.nativeElement.textContent).toContain('Oczekiwanie na wynik z serwera');
     expect(fixture.nativeElement.querySelector('.spin-button').disabled).toBe(true);
   });
 });

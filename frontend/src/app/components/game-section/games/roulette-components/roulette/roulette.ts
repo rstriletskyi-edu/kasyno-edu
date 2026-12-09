@@ -39,22 +39,22 @@ const WHEEL_ORDER = [
 const RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
 const INSIDE_BETS: { type: RuletaBetType; label: string; requiredNumbers: number }[] = [
-  { type: 'straight', label: 'Straight · 35:1', requiredNumbers: 1 },
-  { type: 'split', label: 'Split · 17:1', requiredNumbers: 2 },
-  { type: 'street', label: 'Street · 11:1', requiredNumbers: 3 },
-  { type: 'corner', label: 'Corner · 8:1', requiredNumbers: 4 },
-  { type: 'six_line', label: 'Six-line · 5:1', requiredNumbers: 6 },
+  { type: 'straight', label: 'Pojedyncza · 35:1', requiredNumbers: 1 },
+  { type: 'split', label: 'Dwie liczby · 17:1', requiredNumbers: 2 },
+  { type: 'street', label: 'Rząd (3) · 11:1', requiredNumbers: 3 },
+  { type: 'corner', label: 'Róg (4) · 8:1', requiredNumbers: 4 },
+  { type: 'six_line', label: 'Dwa rzędy (6) · 5:1', requiredNumbers: 6 },
 ];
 
 const OUTSIDE_BETS: { type: RuletaBetType; label: string }[] = [
-  { type: 'red', label: 'Red · 1:1' },
-  { type: 'black', label: 'Black · 1:1' },
-  { type: 'even', label: 'Even · 1:1' },
-  { type: 'odd', label: 'Odd · 1:1' },
+  { type: 'red', label: 'Czerwone · 1:1' },
+  { type: 'black', label: 'Czarne · 1:1' },
+  { type: 'even', label: 'Parzyste · 1:1' },
+  { type: 'odd', label: 'Nieparzyste · 1:1' },
   { type: 'low', label: '1–18 · 1:1' },
   { type: 'high', label: '19–36 · 1:1' },
-  { type: 'dozen', label: 'Dozen · 2:1' },
-  { type: 'column', label: 'Column · 2:1' },
+  { type: 'dozen', label: 'Tuzin · 2:1' },
+  { type: 'column', label: 'Kolumna · 2:1' },
 ];
 
 function polarPoint(radius: number, degrees: number): { x: number; y: number } {
@@ -213,6 +213,16 @@ export class Roulette implements OnInit {
 
   protected pocketColor(number: number): RuletaPocketColor {
     return number === 0 ? 'green' : RED_NUMBERS.has(number) ? 'red' : 'black';
+  }
+
+  protected pocketColorLabel(color: RuletaPocketColor): string {
+    if (color === 'green') return 'Zielone';
+    if (color === 'red') return 'Czerwone';
+    return 'Czarne';
+  }
+
+  protected selectedBetName(): string {
+    return this.selectedBet()?.label.split(' · ')[0] ?? this.betType();
   }
 
   protected spin(): void {
