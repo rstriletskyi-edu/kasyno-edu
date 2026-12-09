@@ -206,6 +206,22 @@ p {
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.24);
 }
 
+.answer-input-wrapper.cheating-attempt,
+.answer-input-wrapper.cheating-attempt:hover,
+.answer-input-wrapper.cheating-attempt:focus-within {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.72);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.26);
+}
+
+.answer-input-wrapper.cheating-shake {
+  animation: answerShake 0.36s ease-in-out;
+}
+
+.answer-input-wrapper.cheating-attempt .answer-input-footer {
+  border-top-color: rgba(248, 113, 113, 0.28);
+}
+
 .answer-textarea {
   width: 100%;
   min-height: 92px;
@@ -511,6 +527,27 @@ p {
   .return-button,
   .previous-button {
     flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer-input-wrapper.cheating-shake {
+    animation: none;
+  }
+}
+
+@keyframes answerShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
   }
 }
 

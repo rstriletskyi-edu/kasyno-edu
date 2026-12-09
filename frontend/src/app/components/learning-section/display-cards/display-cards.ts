@@ -78,6 +78,9 @@ export class DisplayCards implements OnInit, OnDestroy {
   readonly coinParticles = signal<number[]>([]);
   readonly showBrowserEvent = output<void>();
 
+  readonly attemptOnCheating = signal<boolean>(false);
+  readonly cheatingShake = signal<boolean>(false);
+
   ngOnInit() {
     const activeSessionId = this.sessionId();
     if (!activeSessionId) {
@@ -200,11 +203,14 @@ export class DisplayCards implements OnInit, OnDestroy {
     this.answerAnalysis.set(null);
     this.evalError.set(null);
     this.errorMessage.set('');
+    this.attemptOnCheating.set(false);
 
     this.cardSubscription = this.flashcardsService.getRandomFlashcard(this.usedIds()).subscribe({
       next: (flashcard) => {
         this.currentCard.set(flashcard);
         this.answer.set('');
+        this.attemptOnCheating.set(false);
+        this.cheatingShake.set(false);
         this.isFlipped.set(false);
         this.flipDirection.set('forward');
         this.loading.set(false);
@@ -219,6 +225,8 @@ export class DisplayCards implements OnInit, OnDestroy {
 
   updateAnswer(value: string) {
     this.answer.set(value.slice(0, this.maxAnswerLength));
+    this.attemptOnCheating.set(false);
+    this.cheatingShake.set(false);
     this.saveState();
   }
 
@@ -236,6 +244,7 @@ export class DisplayCards implements OnInit, OnDestroy {
   }
 
   previousFlashcard() {
+    this.attemptOnCheating.set(false);
     const currentUsedIds = this.usedIds();
     if (!currentUsedIds.length || this.loading()) return;
 
@@ -266,6 +275,8 @@ export class DisplayCards implements OnInit, OnDestroy {
         this.usedIds.set(updatedUsedIds);
         this.currentCard.set(flashcard);
         this.answer.set('');
+        this.attemptOnCheating.set(false);
+        this.cheatingShake.set(false);
         this.answerAnalysis.set(null);
 
         if (wasFlipped) {
@@ -471,5 +482,19 @@ export class DisplayCards implements OnInit, OnDestroy {
     };
 
     this.storageService.setItem<FlashcardState>(FLASHCARD_STATE_STORAGE_KEY, state);
+  }
+
+  onPasteAttempt(event: DragEvent | ClipboardEvent) {
+    event.preventDefault();
+    this.answer.set('');
+    this.attemptOnCheating.set(true);
+    this.saveState();
+
+    if (this.cheatingShake()) {
+      this.cheatingShake.set(false);
+      requestAnimationFrame(() => this.cheatingShake.set(true));
+    } else {
+      this.cheatingShake.set(true);
+    }
   }
 }

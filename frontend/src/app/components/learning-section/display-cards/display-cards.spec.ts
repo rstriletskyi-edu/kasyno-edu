@@ -271,4 +271,32 @@ describe('DisplayCards', () => {
     expect(explanationIndex).toBeGreaterThan(verdictIndex);
     expect(expectedAnswerIndex).toBeGreaterThan(explanationIndex);
   });
+
+  it('should block paste/drop, highlight and shake textarea, and clear warning when user types', () => {
+    component.updateAnswer('Wpisany tekst');
+    fixture.detectChanges();
+
+    const wrapper = fixture.nativeElement.querySelector('.answer-input-wrapper') as HTMLElement;
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+
+    const pasteEvent = new Event('paste', { cancelable: true });
+    textarea.dispatchEvent(pasteEvent);
+    fixture.detectChanges();
+
+    expect(pasteEvent.defaultPrevented).toBe(true);
+    expect(component.answer()).toBe('');
+    expect(component.attemptOnCheating()).toBe(true);
+    expect(wrapper.classList.contains('cheating-attempt')).toBe(true);
+    expect(wrapper.classList.contains('cheating-shake')).toBe(true);
+
+    wrapper.dispatchEvent(new Event('animationend'));
+    fixture.detectChanges();
+    expect(wrapper.classList.contains('cheating-shake')).toBe(false);
+    expect(wrapper.classList.contains('cheating-attempt')).toBe(true);
+
+    component.updateAnswer('A');
+    fixture.detectChanges();
+    expect(component.attemptOnCheating()).toBe(false);
+    expect(wrapper.classList.contains('cheating-attempt')).toBe(false);
+  });
 });
