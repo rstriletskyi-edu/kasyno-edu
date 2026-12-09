@@ -6,7 +6,8 @@
   }
 
   @if (configError()) {
-    <p class="message error">{{ configError() }}</p>
+    <p class="message error" role="alert">{{ configError() }}</p>
+    <button type="button" class="spin-button" (click)="loadConfig()">Spróbuj ponownie</button>
   }
 
   @if (config(); as game) {
@@ -53,7 +54,9 @@
     <p class="limits">Min. {{ game.min_bet_amount }} · Maks. {{ game.max_bet_amount }}</p>
 
     @if (!betIsValid) {
-      <p class="message error">Podaj całkowity zakład w dozwolonym zakresie.</p>
+      <p class="message error" role="alert">Podaj całkowity zakład w dozwolonym zakresie.</p>
+    } @else if (hasInsufficientBalance) {
+      <p class="message error" role="alert">Masz za mało żetonów na ten zakład.</p>
     }
 
     <button type="button" class="spin-button" [disabled]="!canSpin" (click)="spin()">
@@ -61,7 +64,7 @@
     </button>
 
     @if (errorMessage()) {
-      <p class="message error">{{ errorMessage() }}</p>
+      <p class="message error" role="alert">{{ errorMessage() }}</p>
     }
 
     @if (result(); as spinResult) {
