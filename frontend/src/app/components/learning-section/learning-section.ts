@@ -144,7 +144,7 @@ export class LearningSection implements OnInit, OnDestroy {
 
         switch (statusCode) {
           case 401:
-            message = 'Błąd autoryzacji użytkownika';
+            message = 'Użytkownik niezalogowany. Zaloguj się, aby rozpocząć grę.';
             break;
           case 403:
             message = 'Wymagane potwierdzenie adresu email';

@@ -328,22 +328,6 @@ export class DisplayCards implements OnInit, OnDestroy {
     this.flipDirection.set('forward');
     this.isFlipped.set(true);
 
-    // FRAGMENT NA POTRZEBY TESTÓW BEZ FAKTYCZNEJ EWALUACJI
-    // trzeba odkomentować poniższy kod, a dokładnie całe wywołanie this.evalSubscription)
-    //
-    // const answerAnalysis = {
-    //   userAnswer: this.answer(),
-    //   expectedAnswer: "Oczekiwana odpowiedź",
-    //   score: 67,
-    //   verdict: "częściowo poprawna",
-    //   creditsReceived: 6,
-    //   explanation: "Uzasadnienie oceny odpowiedzi opracowane przez model AI"
-    // }
-    // this.answerAnalysis.set(answerAnalysis)
-    // this.usedIds.update((ids) => [...ids, this.currentCard()!.id]);
-    // this.evaluating.set(false);
-    // this.loading.set(false);
-
     this.evalSubscription = this.evalService
       .getAnswerEvaluation(this.sessionId()!, {
         question_id: card.id,
@@ -376,7 +360,7 @@ export class DisplayCards implements OnInit, OnDestroy {
           const statusCode = err.status ?? err.error?.status;
           switch (statusCode) {
             case 401:
-              message = 'Błąd autoryzacji użytkownika';
+              message = 'Użytkownik niezalogowany';
               break;
             case 403:
               message = 'Wymagana weryfikacja adresu email';

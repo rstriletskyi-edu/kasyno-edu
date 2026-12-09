@@ -195,7 +195,7 @@ export class AiProviderSettings {
       const user = await this.auth.getCurrentUser();
       if (!user) {
         this.authError.set(true);
-        this.authErrorMessage.set('Błąd autoryzacji użytkownika');
+        this.authErrorMessage.set('Ta akcja wymaga logowania. Zaloguj się i spróbuj ponownie');
         return;
       }
       if (!user.emailVerified) {
