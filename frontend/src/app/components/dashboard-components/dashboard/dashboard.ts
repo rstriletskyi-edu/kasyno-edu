@@ -1,6 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -8,6 +8,7 @@ import { finalize } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { CurrentUser, CurrentUserService } from '../../../services/current-user.service';
 import { FirebaseAuthService } from '../../../services/firebase-auth.service';
+import { UserStatsResponse } from '../../../services/user-stats.service';
 import { LearningSection } from '../../learning-section/learning-section';
 import { getDashboardApiErrorMessage } from '../dashboard-errors';
 import { TransactionsHistory } from '../transactions-history/transactions-history';
@@ -20,6 +21,7 @@ import { UserStats } from '../user-stats/user-stats';
   templateUrl: './dashboard.html',
 })
 export class Dashboard implements OnInit {
+  @ViewChild(UserStats) private readonly userStatsComponent?: UserStats;
   private readonly auth = inject(FirebaseAuthService);
   private readonly users = inject(CurrentUserService);
   private readonly destroyRef = inject(DestroyRef);
@@ -28,12 +30,31 @@ export class Dashboard implements OnInit {
   readonly user = signal<CurrentUser | null>(null);
   readonly profileLoading = signal(false);
   readonly profileError = signal('');
+  readonly userStats = signal<UserStatsResponse | null>(null);
+  readonly statsLoading = signal(false);
+  readonly statsError = signal('');
 
   readonly tokenMessage = signal('');
   readonly development = !environment.production;
 
   ngOnInit(): void {
     this.loadProfile();
+  }
+
+  onStatsLoaded(stats: UserStatsResponse | null): void {
+    this.userStats.set(stats);
+  }
+
+  onStatsLoadingChange(loading: boolean): void {
+    this.statsLoading.set(loading);
+  }
+
+  onStatsErrorChange(error: string): void {
+    this.statsError.set(error);
+  }
+
+  retryStats(): void {
+    this.userStatsComponent?.loadStats();
   }
 
   returnToFlashcards(): void {

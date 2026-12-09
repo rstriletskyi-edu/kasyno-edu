@@ -79,7 +79,10 @@ describe('UserStats', () => {
     fixture = TestBed.createComponent(UserStats);
   });
 
-  it('does not fetch stats until user input is provided and applies positive/negative styles', async () => {
+  it('does not fetch stats until user input is provided, shows profit and emits loaded stats', async () => {
+    const emitted: (UserStatsResponse | null)[] = [];
+    fixture.componentInstance.statsLoaded.subscribe((value) => emitted.push(value));
+
     fixture.detectChanges();
     expect(getUserStats).not.toHaveBeenCalled();
 
@@ -89,13 +92,23 @@ describe('UserStats', () => {
     fixture.detectChanges();
 
     expect(getUserStats).toHaveBeenCalledTimes(1);
-    expect(fixture.nativeElement.querySelector('.net-pill--negative')?.textContent).toContain(
-      '-10',
-    );
-    expect(fixture.nativeElement.querySelector('.net-pill--positive')?.textContent).toContain(
-      '+20',
-    );
+    expect(fixture.nativeElement.textContent).toContain('Zysk');
+    expect(fixture.nativeElement.textContent).toContain('+40');
+    expect(emitted.at(-1)).toEqual(mockStats);
+    const toggle = fixture.nativeElement.querySelector('.dropdown-toggle') as HTMLButtonElement;
+    expect(toggle.textContent).toContain('Sloty');
+    expect(fixture.nativeElement.querySelector('.single-game-card')?.textContent).toContain('+30');
+
+    toggle.click();
+    fixture.detectChanges();
+
+    const options = Array.from(
+      fixture.nativeElement.querySelectorAll('.dropdown-item button'),
+    ) as HTMLButtonElement[];
+    options[1].click();
+    fixture.detectChanges();
+
+    expect(toggle.textContent).toContain('Ruletka');
     expect(fixture.nativeElement.querySelector('.credits-negative')?.textContent).toContain('-10');
-    expect(fixture.nativeElement.querySelector('.credits-positive')?.textContent).toContain('+20');
   });
 });

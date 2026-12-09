@@ -68,15 +68,17 @@
       <section class="result">
         <h2>{{ spinResult.won ? 'Wygrana!' : 'Porażka' }}</h2>
 
-        <p>
-          Wypłata:
-          <strong>{{ spinResult.payout }}</strong>
-        </p>
-
-        <p>
-          Wynik netto:
-          <strong>{{ spinResult.net_profit }}</strong>
-        </p>
+        @if (spinResult.won) {
+          <p>
+            Wygrana:
+            <strong>+{{ spinResult.payout }} żetonów</strong>
+          </p>
+        } @else {
+          <p>
+            Przegrana:
+            <strong>-{{ spinResult.bet_amount }} żetonów</strong>
+          </p>
+        }
 
         @if (spinResult.matched_combination; as combination) {
           <p>

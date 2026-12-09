@@ -36,7 +36,11 @@
       @if (status === 'finished') {
         <div class="round-result">
           <strong>{{ outcomeLabel() }}</strong>
-          <span>Wypłata: {{ payout }}</span>
+          @if (payout > 0) {
+            <span>Wygrana: +{{ payout }} żetonów</span>
+          } @else {
+            <span>Przegrana: -{{ betAmount }} żetonów</span>
+          }
         </div>
       } @else if (status === 'in_progress') {
         <span class="round-status">Runda trwa</span>
