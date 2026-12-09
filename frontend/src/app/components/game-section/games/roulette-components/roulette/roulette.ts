@@ -112,9 +112,9 @@ export class Roulette implements OnInit {
   protected readonly quickStakes = [1, 5, 10, 25, 100];
   protected readonly numbers = Array.from({ length: 37 }, (_, number) => number);
   protected readonly wheelPockets = createWheelPockets();
-  protected readonly betMode = signal<RuletaBetMode>('inside');
-  protected readonly betType = signal<RuletaBetType>('straight');
-  protected readonly selectedNumbers = signal<number[]>([7]);
+  protected readonly betMode = signal<RuletaBetMode>('outside');
+  protected readonly betType = signal<RuletaBetType>('red');
+  protected readonly selectedNumbers = signal<number[]>([]);
   protected readonly selection = signal<1 | 2 | 3>(1);
   protected readonly stake = signal<number | null>(10);
   protected readonly wheelRotation = signal(0);

@@ -58,10 +58,24 @@ describe('Roulette', () => {
 
   it('loads the account balance', () => {
     expect(users.getMe).toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelector('.balance').textContent).toContain('500');
+    expect(
+      (fixture.componentInstance as unknown as { balance: () => number }).balance(),
+    ).toBe(500);
+  });
+
+  it('submits the default outside red bet to the backend', () => {
+    fixture.nativeElement.querySelector('.spin-button').click();
+
+    expect(client.spin).toHaveBeenCalledWith({
+      bets: [{ bet_type: 'red', amount: 10 }],
+    });
   });
 
   it('submits the selected number bet to the backend', () => {
+    fixture.nativeElement.querySelectorAll('.bet-mode button')[1].click();
+    fixture.detectChanges();
+    fixture.nativeElement.querySelectorAll('.number-cell')[7].click();
+    fixture.detectChanges();
     fixture.nativeElement.querySelector('.spin-button').click();
 
     expect(client.spin).toHaveBeenCalledWith({
@@ -70,7 +84,7 @@ describe('Roulette', () => {
   });
 
   it('submits the selected outside bet', () => {
-    fixture.nativeElement.querySelectorAll('.bet-mode button')[1].click();
+    fixture.nativeElement.querySelectorAll('.bet-mode button')[0].click();
     fixture.detectChanges();
     fixture.nativeElement.querySelector('.black-bet').click();
     fixture.nativeElement.querySelector('.spin-button').click();
@@ -79,7 +93,7 @@ describe('Roulette', () => {
   });
 
   it('submits a dozen with its selection and stake', () => {
-    fixture.nativeElement.querySelectorAll('.bet-mode button')[1].click();
+    fixture.nativeElement.querySelectorAll('.bet-mode button')[0].click();
     fixture.detectChanges();
     fixture.nativeElement.querySelectorAll('.outside-bets button')[6].click();
     fixture.detectChanges();

@@ -1,8 +1,4 @@
 <main class="roulette">
-  <header class="roulette-header">
-      <h1>Ruletka</h1>
-  </header>
-
   <section class="game-stage" aria-label="Koło ruletki i wynik rundy">
     <div class="wheel-area">
       <div class="wheel-pointer" aria-hidden="true"></div>
@@ -62,8 +58,13 @@
         </p>
         <dl class="round-values">
           <div>
-            <dt>Wypłata</dt>
-            <dd>{{ round.total_payout }} żetonów</dd>
+            @if (round.total_payout > 0) {
+              <dt>Wygrana</dt>
+              <dd>+{{ round.total_payout }} żetonów</dd>
+            } @else {
+              <dt>Przegrana</dt>
+              <dd>-{{ round.total_bet }} żetonów</dd>
+            }
           </div>
           <div>
             <dt>Nowe saldo</dt>
@@ -94,10 +95,7 @@
 
   <section class="bet-panel" aria-labelledby="bet-heading">
     <div class="section-heading">
-      <div>
-        <p class="eyebrow">Postaw zakład</p>
         <h2 id="bet-heading">Wybierz rodzaj zakładu</h2>
-      </div>
       @if (betMode() === 'inside' && selectedBet(); as bet) {
         <span class="selection-hint"
           >Wybierz {{ bet.requiredNumbers }}
@@ -110,19 +108,19 @@
     <div class="bet-mode" role="group" aria-label="Kategoria zakładu">
       <button
         type="button"
-        [class.active]="betMode() === 'inside'"
-        [attr.aria-pressed]="betMode() === 'inside'"
-        (click)="setBetMode('inside')"
-      >
-        Zakłady wewnętrzne
-      </button>
-      <button
-        type="button"
         [class.active]="betMode() === 'outside'"
         [attr.aria-pressed]="betMode() === 'outside'"
         (click)="setBetMode('outside')"
       >
         Zakłady zewnętrzne
+      </button>
+      <button
+        type="button"
+        [class.active]="betMode() === 'inside'"
+        [attr.aria-pressed]="betMode() === 'inside'"
+        (click)="setBetMode('inside')"
+      >
+        Zakłady wewnętrzne
       </button>
     </div>
 
@@ -240,7 +238,7 @@
       @if (waitingForResult()) {
         Oczekiwanie na wynik…
       } @else {
-        Postaw zakład i zakręć
+        Zakręć
       }
     </button>
   </section>

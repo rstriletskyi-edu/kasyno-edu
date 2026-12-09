@@ -170,8 +170,8 @@
   width: 0;
   height: 0;
   transform: translateX(-50%);
+  border-top: 23px solid #f4d276;
   border-right: 11px solid transparent;
-  border-bottom: 23px solid #f4d276;
   border-left: 11px solid transparent;
   filter: drop-shadow(0 2px 3px #000);
 }
