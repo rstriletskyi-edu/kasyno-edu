@@ -1,8 +1,9 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subscription } from 'rxjs';
+import { finalize } from 'rxjs';
 import { CurrentUserService } from '../../../../../services/current-user.service';
 import {
   SlotsConfig,
@@ -19,9 +20,10 @@ import {
   templateUrl: './slots.html',
   styleUrl: './slots.css',
 })
-export class Slots implements OnInit, OnDestroy {
+export class Slots implements OnInit {
   private readonly SlotsClient = inject(SlotsClient);
   private readonly users = inject(CurrentUserService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly symbolIcons: Record<string, string> = {
     cherry: 'cherry.svg',
     lemon: 'lemon.svg',
@@ -48,53 +50,54 @@ export class Slots implements OnInit, OnDestroy {
 
   result = signal<SlotsSpinResponse | null>(null);
 
-  private spinSubscription?: Subscription;
-  private configSubscription?: Subscription;
-
   private readonly animationTimeouts = new Set<ReturnType<typeof setTimeout>>();
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.clearAnimationTimers());
+  }
 
   ngOnInit(): void {
     // Load slots configuration
-    this.configSubscription = this.SlotsClient.getConfig().subscribe({
-      next: (config) => {
-        this.config.set(config);
-        this.betAmount.set(config.min_bet_amount);
+    this.SlotsClient.getConfig()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loadingConfig.set(false)),
+      )
+      .subscribe({
+        next: (config) => {
+          this.config.set(config);
+          this.betAmount.set(config.min_bet_amount);
 
-        this.reels.set(Array.from({ length: config.reels }, () => config.symbols[0]?.id ?? ''));
+          this.reels.set(Array.from({ length: config.reels }, () => config.symbols[0]?.id ?? ''));
 
-        this.reelStrips.set(this.reels().map((id) => [id]));
+          this.reelStrips.set(this.reels().map((id) => [id]));
 
-        this.reelRolling.set(Array.from({ length: config.reels }, () => false));
+          this.reelRolling.set(Array.from({ length: config.reels }, () => false));
+        },
+        error: (error: unknown) => {
+          console.error('Slots configuration error:', error);
 
-        this.loadingConfig.set(false);
-      },
-      error: (error: unknown) => {
-        console.error('Slots configuration error:', error);
+          if (error instanceof HttpErrorResponse) {
+            console.error('Status:', error.status);
+            console.error('URL:', error.url);
+            console.error('Response:', error.error);
+          }
 
-        if (error instanceof HttpErrorResponse) {
-          console.error('Status:', error.status);
-          console.error('URL:', error.url);
-          console.error('Response:', error.error);
-        }
+          this.configError.set(
+            this.getErrorMessage(error, 'Nie udało się pobrać konfiguracji gry.'),
+          );
+        },
+      });
 
-        this.configError.set(this.getErrorMessage(error, 'Nie udało się pobrać konfiguracji gry.'));
-
-        this.loadingConfig.set(false);
-      },
-    });
-
-    this.users.getMe().subscribe({
-      next: (user) => this.balance.set(user.profile.credits),
-      error: () => {
-        this.errorMessage.set('Nie udało się pobrać salda konta.');
-      },
-    });
-  }
-
-  ngOnDestroy(): void {
-    this.configSubscription?.unsubscribe();
-    this.spinSubscription?.unsubscribe();
-    this.clearAnimationTimers();
+    this.users
+      .getMe()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (user) => this.balance.set(user.profile.credits),
+        error: () => {
+          this.errorMessage.set('Nie udało się pobrać salda konta.');
+        },
+      });
   }
 
   get canSpin(): boolean {
@@ -148,7 +151,9 @@ export class Slots implements OnInit, OnDestroy {
       reelStrips: this.reelStrips(),
     });
 
-    this.spinSubscription = this.SlotsClient.spin(this.betAmount()).subscribe({
+    this.SlotsClient.spin(this.betAmount())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: (response) => {
         console.log('[SLOTS] HTTP response received:', response);
 

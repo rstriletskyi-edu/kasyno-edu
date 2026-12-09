@@ -9,6 +9,7 @@ import { LearningSection } from '../learning-section/learning-section';
 })
 export class Homepage {
   @ViewChild(GameSection) gameSection!: GameSection;
+  @ViewChild(LearningSection) learningSection?: LearningSection;
 
   openBothLeaderboards(): void {
     this.gameSection.openLeaderboard();
@@ -16,5 +17,8 @@ export class Homepage {
 
   returnBothToMenu(): void {
     this.gameSection.returnToMenu();
+    if (this.learningSection && this.learningSection.activeView() === 'leaderboard') {
+      this.learningSection.goBackToMenu();
+    }
   }
 }

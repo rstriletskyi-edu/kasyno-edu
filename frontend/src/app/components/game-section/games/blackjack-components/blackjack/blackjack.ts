@@ -1,13 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable } from 'rxjs';
+import { Observable, finalize } from 'rxjs';
 import { CurrentUserService } from '../../../../../services/current-user.service';
+import { LocalStorageService } from '../../../../../services/local-storage.service';
 import {
   BlackjackCard,
   BlackjackClient,
   BlackjackGameResponse,
 } from '../../../../../services/games-clients/blackjack-client';
+
+export const BLACKJACK_ACTIVE_GAME_STORAGE_KEY = 'blackjack_active_game_id';
 
 @Component({
   imports: [],
@@ -18,6 +21,7 @@ import {
 export class Blackjack implements OnInit {
   private readonly client = inject(BlackjackClient);
   private readonly users = inject(CurrentUserService);
+  private readonly storageService = inject(LocalStorageService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly game = signal<BlackjackGameResponse | null>(null);
@@ -37,6 +41,30 @@ export class Blackjack implements OnInit {
         next: (user) => this.balance.set(user.profile.credits),
         error: () => this.errorMessage.set('Nie udało się pobrać salda konta.'),
       });
+
+    const savedGameId = this.storageService.getItem<string>(BLACKJACK_ACTIVE_GAME_STORAGE_KEY);
+    if (savedGameId) {
+      this.loading.set(true);
+      this.client
+        .getGame(savedGameId)
+        .pipe(
+          takeUntilDestroyed(this.destroyRef),
+          finalize(() => this.loading.set(false)),
+        )
+        .subscribe({
+          next: (game) => {
+            if (game.status === 'in_progress') {
+              this.game.set(game);
+              this.stake.set(game.bet_amount);
+            } else {
+              this.storageService.removeItem(BLACKJACK_ACTIVE_GAME_STORAGE_KEY);
+            }
+          },
+          error: () => {
+            this.storageService.removeItem(BLACKJACK_ACTIVE_GAME_STORAGE_KEY);
+          },
+        });
+    }
   }
 
   changeStake(value: string): void {
@@ -116,20 +144,28 @@ export class Blackjack implements OnInit {
   ): void {
     this.loading.set(true);
     this.errorMessage.set('');
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (game) => {
-        this.game.set(game);
-        this.balance.set(game.new_balance);
-        this.users.updateCredits(game.new_balance);
-        this.loading.set(false);
-        onCompleted?.();
-      },
-      error: (error: HttpErrorResponse) => {
-        this.errorMessage.set(this.errorFor(error));
-        this.loading.set(false);
-        onErrorCompleted?.();
-      },
-    });
+    request
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: (game) => {
+          this.game.set(game);
+          this.balance.set(game.new_balance);
+          this.users.updateCredits(game.new_balance);
+          if (game.status === 'in_progress') {
+            this.storageService.setItem<string>(BLACKJACK_ACTIVE_GAME_STORAGE_KEY, game.game_id);
+          } else {
+            this.storageService.removeItem(BLACKJACK_ACTIVE_GAME_STORAGE_KEY);
+          }
+          onCompleted?.();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.errorMessage.set(this.errorFor(error));
+          onErrorCompleted?.();
+        },
+      });
   }
 
   private errorFor(error: HttpErrorResponse): string {

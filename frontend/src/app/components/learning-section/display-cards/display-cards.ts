@@ -1,15 +1,16 @@
 import {
   Component,
+  DestroyRef,
   HostListener,
-  OnDestroy,
   OnInit,
   inject,
   signal,
   output,
   input,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subscription } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { Flashcard, FlashcardsService } from '../../../services/flashcards.service';
 import { LlmEvalService, EvaluationResult } from '../../../services/llm-eval.service';
 import { SessionStorageService } from '../../../services/session-storage.service';
@@ -43,11 +44,12 @@ export interface FlashcardState {
   styleUrl: './display-cards.css',
   templateUrl: './display-cards.html',
 })
-export class DisplayCards implements OnInit, OnDestroy {
+export class DisplayCards implements OnInit {
   private readonly flashcardsService = inject(FlashcardsService);
   private readonly evalService = inject(LlmEvalService);
   private readonly storageService = inject(SessionStorageService);
   private readonly users = inject(CurrentUserService);
+  private readonly destroyRef = inject(DestroyRef);
 
   private evalSubscription: Subscription | null = null;
   private cardSubscription: Subscription | null = null;
@@ -81,6 +83,17 @@ export class DisplayCards implements OnInit, OnDestroy {
   readonly attemptOnCheating = signal<boolean>(false);
   readonly cheatingShake = signal<boolean>(false);
 
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      const wasEvaluating = this.evaluating();
+      this.cancelPendingRequests();
+      if (wasEvaluating && this.storageService.getItem(FLASHCARD_STATE_STORAGE_KEY)) {
+        this.isFlipped.set(false);
+        this.saveState({ isFlipped: false, answerAnalysis: null });
+      }
+    });
+  }
+
   ngOnInit() {
     const activeSessionId = this.sessionId();
     if (!activeSessionId) {
@@ -99,15 +112,6 @@ export class DisplayCards implements OnInit, OnDestroy {
 
     this.saveState();
     this.loadFlashcard();
-  }
-
-  ngOnDestroy() {
-    const wasEvaluating = this.evaluating();
-    this.cancelPendingRequests();
-    if (wasEvaluating && this.storageService.getItem(FLASHCARD_STATE_STORAGE_KEY)) {
-      this.isFlipped.set(false);
-      this.saveState({ isFlipped: false, answerAnalysis: null });
-    }
   }
 
   @HostListener('window:beforeunload')
@@ -174,17 +178,21 @@ export class DisplayCards implements OnInit, OnDestroy {
     this.evalError.set(null);
     this.errorMessage.set('');
 
-    this.cardSubscription = this.flashcardsService.getConcreteFlashcard(cardId).subscribe({
-      next: (flashcard) => {
-        this.currentCard.set(flashcard);
-        this.loading.set(false);
-        this.saveState();
-      },
-      error: () => {
-        this.loading.set(false);
-        this.loadError.set(true);
-      },
-    });
+    this.cardSubscription = this.flashcardsService
+      .getConcreteFlashcard(cardId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: (flashcard) => {
+          this.currentCard.set(flashcard);
+          this.saveState();
+        },
+        error: () => {
+          this.loadError.set(true);
+        },
+      });
   }
 
   retryLoadFlashcard() {
@@ -205,22 +213,26 @@ export class DisplayCards implements OnInit, OnDestroy {
     this.errorMessage.set('');
     this.attemptOnCheating.set(false);
 
-    this.cardSubscription = this.flashcardsService.getRandomFlashcard(this.usedIds()).subscribe({
-      next: (flashcard) => {
-        this.currentCard.set(flashcard);
-        this.answer.set('');
-        this.attemptOnCheating.set(false);
-        this.cheatingShake.set(false);
-        this.isFlipped.set(false);
-        this.flipDirection.set('forward');
-        this.loading.set(false);
-        this.saveState();
-      },
-      error: () => {
-        this.loading.set(false);
-        this.loadError.set(true);
-      },
-    });
+    this.cardSubscription = this.flashcardsService
+      .getRandomFlashcard(this.usedIds())
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: (flashcard) => {
+          this.currentCard.set(flashcard);
+          this.answer.set('');
+          this.attemptOnCheating.set(false);
+          this.cheatingShake.set(false);
+          this.isFlipped.set(false);
+          this.flipDirection.set('forward');
+          this.saveState();
+        },
+        error: () => {
+          this.loadError.set(true);
+        },
+      });
   }
 
   updateAnswer(value: string) {
@@ -270,7 +282,10 @@ export class DisplayCards implements OnInit, OnDestroy {
       this.isFlipped.set(false);
     }
 
-    this.cardSubscription = this.flashcardsService.getConcreteFlashcard(targetId).subscribe({
+    this.cardSubscription = this.flashcardsService
+      .getConcreteFlashcard(targetId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: (flashcard) => {
         this.usedIds.set(updatedUsedIds);
         this.currentCard.set(flashcard);
@@ -344,6 +359,13 @@ export class DisplayCards implements OnInit, OnDestroy {
         question_id: card.id,
         user_answer: this.answer(),
       })
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.evaluating.set(false);
+          this.loading.set(false);
+        }),
+      )
       .subscribe({
         next: (evaluation: EvaluationResult) => {
           const analysis: AnswerAnalysis = {
@@ -360,10 +382,11 @@ export class DisplayCards implements OnInit, OnDestroy {
             explanation: evaluation.explanation,
           };
           this.answerAnalysis.set(analysis);
-          this.users.getMe().subscribe({ error: () => undefined });
+          this.users
+            .getMe()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({ error: () => undefined });
           this.usedIds.update((ids) => (ids.includes(card.id) ? ids : [...ids, card.id]));
-          this.evaluating.set(false);
-          this.loading.set(false);
           this.saveState();
         },
         error: (err: HttpErrorResponse) => {
@@ -392,8 +415,6 @@ export class DisplayCards implements OnInit, OnDestroy {
               break;
           }
           this.evalError.set(message);
-          this.evaluating.set(false);
-          this.loading.set(false);
           this.isFlipped.set(false);
           this.saveState({ isFlipped: false, answerAnalysis: null });
         },

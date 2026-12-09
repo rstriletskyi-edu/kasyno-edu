@@ -1,7 +1,9 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { FirebaseAuthService } from '../../../services/firebase-auth.service';
+import { finalize } from 'rxjs';
+import { CurrentUserService } from '../../../services/current-user.service';
 import { LocalStorageService } from '../../../services/local-storage.service';
 import { SessionStorageService } from '../../../services/session-storage.service';
 import { FLASHCARD_STATE_STORAGE_KEY } from '../../learning-section/display-cards/display-cards';
@@ -38,11 +40,12 @@ const URL_PATTERN = /^https?:\/\/.+/i;
 export class AiProviderSettings {
   protected readonly storageService = inject(LocalStorageService);
   protected readonly sessionStorageService = inject(SessionStorageService);
-  private readonly auth = inject(FirebaseAuthService);
+  private readonly users = inject(CurrentUserService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly saved = signal(false);
   protected readonly isEditing = signal(false);
+  protected readonly isCheckingAuth = signal(false);
   protected readonly authError = signal(false);
   protected readonly authErrorMessage = signal('');
 
@@ -180,34 +183,45 @@ export class AiProviderSettings {
     this.isEditing.set(false);
   }
 
-  protected async startEditing(): Promise<void> {
+  protected startEditing(): void {
+    if (this.isCheckingAuth()) return;
+
     this.saved.set(false);
     this.authError.set(false);
     this.authErrorMessage.set('');
 
-    if (!this.auth.isConfigured) {
-      this.authError.set(true);
-      this.authErrorMessage.set('Błąd autoryzacji użytkownika');
+    if (this.users.user()?.email_verified) {
+      this.isEditing.set(true);
       return;
     }
 
-    try {
-      const user = await this.auth.getCurrentUser();
-      if (!user) {
-        this.authError.set(true);
-        this.authErrorMessage.set('Ta akcja wymaga logowania. Zaloguj się i spróbuj ponownie');
-        return;
-      }
-      if (!user.emailVerified) {
-        this.authError.set(true);
-        this.authErrorMessage.set('Wymagane potwierdzenie adresu email');
-        return;
-      }
-      this.isEditing.set(true);
-    } catch {
-      this.authError.set(true);
-      this.authErrorMessage.set('Błąd autoryzacji użytkownika');
-    }
+    this.isCheckingAuth.set(true);
+    this.users
+      .getMe()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isCheckingAuth.set(false)),
+      )
+      .subscribe({
+        next: (user) => {
+          if (!user.email_verified) {
+            this.authError.set(true);
+            this.authErrorMessage.set('Wymagane potwierdzenie adresu email');
+            return;
+          }
+          this.isEditing.set(true);
+        },
+        error: (error: unknown) => {
+          this.authError.set(true);
+          if (error instanceof HttpErrorResponse && error.status === 401) {
+            this.authErrorMessage.set('Ta akcja wymaga logowania. Zaloguj się i spróbuj ponownie');
+          } else if (error instanceof HttpErrorResponse && error.status === 403) {
+            this.authErrorMessage.set('Wymagane potwierdzenie adresu email');
+          } else {
+            this.authErrorMessage.set('Błąd autoryzacji użytkownika');
+          }
+        },
+      });
   }
 
   private loadSavedSettings(): void {

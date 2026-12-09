@@ -1,14 +1,23 @@
-import { Component, OnInit, output } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, output } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
+import { finalize } from 'rxjs';
 
 import { LeaderboardRecord } from '../leaderboard-record';
 import {
   LeaderboardService,
   LeaderboardResponse,
-  LeaderboardEntry,
 } from '../../../../services/leaderboard.service';
+import { LocalStorageService } from '../../../../services/local-storage.service';
 
 type PageSize = 20 | 50 | 100;
+
+export const LEADERBOARD_QUESTIONS_STATE_KEY = 'leaderboard_questions_state';
+
+interface LeaderboardPaginationState {
+  pageSize: PageSize;
+  currentPage: number;
+}
 
 @Component({
   selector: 'leaderboard-questions',
@@ -18,7 +27,9 @@ type PageSize = 20 | 50 | 100;
   imports: [DatePipe],
 })
 export class Leaderboard_Questions implements OnInit {
-  constructor(private leaderboardService: LeaderboardService) {}
+  private readonly leaderboardService = inject(LeaderboardService);
+  private readonly storageService = inject(LocalStorageService);
+  private readonly destroyRef = inject(DestroyRef);
 
   pageSize: PageSize = 20;
   currentPage = 1;
@@ -36,10 +47,12 @@ export class Leaderboard_Questions implements OnInit {
   readonly returnToMenuEvent = output<void>();
 
   ngOnInit(): void {
+    this.restorePaginationState();
     this.loadLeaderboard();
   }
 
   returnToMenu(): void {
+    this.storageService.removeItem(LEADERBOARD_QUESTIONS_STATE_KEY);
     this.returnToMenuEvent.emit();
   }
 
@@ -51,12 +64,14 @@ export class Leaderboard_Questions implements OnInit {
     this.pageSize = size as PageSize;
     this.currentPage = 1;
     this.updatePage();
+    this.savePaginationState();
   }
 
   previousPage(): void {
     if (this.currentPage > 1) {
       this.currentPage--;
       this.updatePage();
+      this.savePaginationState();
     }
   }
 
@@ -64,6 +79,7 @@ export class Leaderboard_Questions implements OnInit {
     if (this.currentPage < this.totalPages) {
       this.currentPage++;
       this.updatePage();
+      this.savePaginationState();
     }
   }
 
@@ -85,37 +101,43 @@ export class Leaderboard_Questions implements OnInit {
     this.loading = true;
     this.error = null;
 
-    this.leaderboardService.getQuestionsLeaderboard(100).subscribe({
-      next: (response: LeaderboardResponse) => {
-        this.allRecords = response.entries.map((entry) => ({
-          rank: entry.rank,
-          username: entry.display_name,
-          value: entry.value,
-          isCurrentUser: entry.is_current_user,
-        }));
+    this.leaderboardService
+      .getQuestionsLeaderboard(100)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.loading = false;
+        }),
+      )
+      .subscribe({
+        next: (response: LeaderboardResponse) => {
+          this.allRecords = response.entries.map((entry) => ({
+            rank: entry.rank,
+            username: entry.display_name,
+            value: entry.value,
+            isCurrentUser: entry.is_current_user,
+          }));
 
-        this.playerRecord = response.current_user
-          ? {
-              rank: response.current_user.rank,
-              username: response.current_user.display_name,
-              value: response.current_user.value,
-              isCurrentUser: true,
-            }
-          : (this.allRecords.find((record) => record.isCurrentUser) ?? null);
+          this.playerRecord = response.current_user
+            ? {
+                rank: response.current_user.rank,
+                username: response.current_user.display_name,
+                value: response.current_user.value,
+                isCurrentUser: true,
+              }
+            : (this.allRecords.find((record) => record.isCurrentUser) ?? null);
 
-        this.updatedAt = response.updated_at;
-        this.updatePage();
-        this.loading = false;
-      },
-      error: (err) => {
-        console.error('Error loading questions leaderboard:', err);
-        this.error = 'Nie udało się pobrać rankingu fiszek.';
-        this.allRecords = [];
-        this.leaderboard = [];
-        this.playerRecord = null;
-        this.loading = false;
-      },
-    });
+          this.updatedAt = response.updated_at;
+          this.updatePage();
+        },
+        error: (err) => {
+          console.error('Error loading questions leaderboard:', err);
+          this.error = 'Nie udało się pobrać rankingu fiszek.';
+          this.allRecords = [];
+          this.leaderboard = [];
+          this.playerRecord = null;
+        },
+      });
   }
 
   private updatePage(): void {
@@ -126,5 +148,30 @@ export class Leaderboard_Questions implements OnInit {
     const startIndex = (this.currentPage - 1) * this.pageSize;
 
     this.leaderboard = this.allRecords.slice(startIndex, startIndex + this.pageSize);
+  }
+
+  private restorePaginationState(): void {
+    const saved = this.storageService.getItem<Partial<LeaderboardPaginationState>>(
+      LEADERBOARD_QUESTIONS_STATE_KEY,
+    );
+    if (!saved) return;
+
+    if (saved.pageSize === 20 || saved.pageSize === 50 || saved.pageSize === 100) {
+      this.pageSize = saved.pageSize;
+    }
+    if (
+      typeof saved.currentPage === 'number' &&
+      Number.isInteger(saved.currentPage) &&
+      saved.currentPage >= 1
+    ) {
+      this.currentPage = saved.currentPage;
+    }
+  }
+
+  private savePaginationState(): void {
+    this.storageService.setItem<LeaderboardPaginationState>(LEADERBOARD_QUESTIONS_STATE_KEY, {
+      pageSize: this.pageSize,
+      currentPage: this.currentPage,
+    });
   }
 }

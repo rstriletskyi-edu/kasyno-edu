@@ -1,8 +1,25 @@
-import { Component, inject, input, signal, output, ViewChild } from '@angular/core';
-import { FirebaseAuthService } from '../../services/firebase-auth.service';
+import {
+  Component,
+  DestroyRef,
+  HostListener,
+  OnInit,
+  ViewChild,
+  inject,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
+import { CurrentUserService } from '../../services/current-user.service';
+import { LocalStorageService } from '../../services/local-storage.service';
 import { GameType as StatsGameKey } from '../../services/user-stats.service';
 import { GameType, GameWindow } from './game-window/game-window';
-import { Leaderboard_Coins } from '../learning-section/leaderboard/leaderboard_coins/leaderboard_coins';
+import { BLACKJACK_ACTIVE_GAME_STORAGE_KEY } from './games/blackjack-components/blackjack/blackjack';
+import {
+  LEADERBOARD_COINS_STATE_KEY,
+  Leaderboard_Coins,
+} from '../learning-section/leaderboard/leaderboard_coins/leaderboard_coins';
+import { RESET_LEARNING_SESSION_EVENT } from '../learning-section/learning-section';
 
 export interface GameOption {
   id: GameType;
@@ -22,15 +39,24 @@ export const GAME_DEFINITIONS: readonly GameDefinition[] = [
 
 export type GameSectionView = 'menu' | 'leaderboard-coins';
 
+export const GAME_SECTION_STATE_STORAGE_KEY = 'game_section_state';
+
+export interface GameSectionState {
+  activeView: GameSectionView;
+  selectedGameId: GameType | null;
+}
+
 @Component({
   imports: [GameWindow, Leaderboard_Coins],
   selector: 'game-section',
   styleUrl: './game-section.css',
   templateUrl: './game-section.html',
 })
-export class GameSection {
+export class GameSection implements OnInit {
   @ViewChild(GameWindow) private readonly gameWindow?: GameWindow;
-  private readonly auth = inject(FirebaseAuthService);
+  private readonly users = inject(CurrentUserService);
+  private readonly storageService = inject(LocalStorageService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly dropdownOpen = signal(false);
   protected readonly activeView = signal<GameSectionView>('menu');
@@ -40,15 +66,50 @@ export class GameSection {
   protected readonly errorMessage = signal<string>('');
   readonly returnToHome = output<void>();
 
+  ngOnInit(): void {
+    const savedState = this.storageService.getItem<Partial<GameSectionState>>(
+      GAME_SECTION_STATE_STORAGE_KEY,
+    );
+    if (!savedState) {
+      return;
+    }
+
+    if (savedState.activeView === 'leaderboard-coins') {
+      this.activeView.set('leaderboard-coins');
+      return;
+    }
+
+    if (savedState.selectedGameId) {
+      const matchedGame = this.games.find((game) => game.id === savedState.selectedGameId);
+      if (matchedGame) {
+        this.applySelectedGame(matchedGame, true);
+      } else {
+        this.storageService.removeItem(GAME_SECTION_STATE_STORAGE_KEY);
+      }
+    }
+  }
+
+  @HostListener(`window:${RESET_LEARNING_SESSION_EVENT}`)
+  onResetSession(): void {
+    this.returnToMenu();
+  }
+
   returnToMenu(): void {
     this.activeView.set('menu');
     this.selectedGame.set(null);
     this.error.set(false);
     this.errorMessage.set('');
+    this.storageService.removeItem(GAME_SECTION_STATE_STORAGE_KEY);
+    this.storageService.removeItem(BLACKJACK_ACTIVE_GAME_STORAGE_KEY);
+    this.storageService.removeItem(LEADERBOARD_COINS_STATE_KEY);
   }
 
   openLeaderboard(): void {
     this.activeView.set('leaderboard-coins');
+    this.storageService.setItem<GameSectionState>(GAME_SECTION_STATE_STORAGE_KEY, {
+      activeView: 'leaderboard-coins',
+      selectedGameId: null,
+    });
   }
 
   returnFromLeaderboard(): void {
@@ -62,12 +123,12 @@ export class GameSection {
     this.dropdownOpen.update((open) => !open);
   }
 
-  async selectGame(game: GameOption): Promise<void> {
+  selectGame(game: GameOption): void {
     this.dropdownOpen.set(false);
 
     if (this.selectedGame()?.id === 'blackjack' && game.id !== 'blackjack') {
       const canLeave = this.gameWindow?.requestBlackjackExit(() => {
-        void this.applySelectedGame(game);
+        this.applySelectedGame(game);
       });
       if (canLeave === false) {
         return;
@@ -75,41 +136,49 @@ export class GameSection {
       return;
     }
 
-    await this.applySelectedGame(game);
+    this.applySelectedGame(game);
   }
 
-  private async applySelectedGame(game: GameOption): Promise<void> {
+  private applySelectedGame(game: GameOption, silentRestore = false): void {
     if (this.loading()) {
       return;
     }
 
     this.error.set(false);
     this.errorMessage.set('');
-    this.loading.set(true);
 
-    try {
-      if (!this.auth.isConfigured) {
-        this.selectedGame.set(null);
-        this.error.set(true);
-        this.errorMessage.set('Użytkownik niezalogowany. Zaloguj się, aby rozpocząć grę.');
-        return;
-      }
-
-      const user = await this.auth.getCurrentUser();
-      if (!user) {
-        this.selectedGame.set(null);
-        this.error.set(true);
-        this.errorMessage.set('Użytkownik niezalogowany. Zaloguj się, aby rozpocząć grę.');
-        return;
-      }
-
+    const activateGame = () => {
       this.selectedGame.set(game);
-    } catch {
-      this.selectedGame.set(null);
-      this.error.set(true);
-      this.errorMessage.set('Użytkownik niezalogowany. Zaloguj się, aby rozpocząć grę.');
-    } finally {
-      this.loading.set(false);
+      this.storageService.setItem<GameSectionState>(GAME_SECTION_STATE_STORAGE_KEY, {
+        activeView: 'menu',
+        selectedGameId: game.id,
+      });
+    };
+
+    if (this.users.isSignedIn()) {
+      activateGame();
+      return;
     }
+
+    this.loading.set(true);
+    this.users
+      .getMe()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          activateGame();
+        },
+        error: () => {
+          this.selectedGame.set(null);
+          this.storageService.removeItem(GAME_SECTION_STATE_STORAGE_KEY);
+          if (!silentRestore) {
+            this.error.set(true);
+            this.errorMessage.set('Użytkownik niezalogowany. Zaloguj się, aby rozpocząć grę.');
+          }
+        },
+      });
   }
 }

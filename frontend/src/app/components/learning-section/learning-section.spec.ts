@@ -2,7 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { LearningSection, RESET_LEARNING_SESSION_EVENT } from './learning-section';
+import {
+  LEARNING_VIEW_STORAGE_KEY,
+  LearningSection,
+  RESET_LEARNING_SESSION_EVENT,
+} from './learning-section';
 import { FLASHCARD_STATE_STORAGE_KEY, FlashcardState } from './display-cards/display-cards';
 import { FlashcardsService } from '../../services/flashcards.service';
 import { LlmEvalService } from '../../services/llm-eval.service';
@@ -194,7 +198,7 @@ describe('LearningSection', () => {
 
   it('should keep learning-section header visible above display-cards while replacing menu buttons', () => {
     expect(fixture.nativeElement.querySelector('.card-header h2')?.textContent).toContain(
-      'Strefa Nauki',
+      'Nauka',
     );
     expect(fixture.nativeElement.querySelector('.start-button')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.leaderboard-button')).toBeTruthy();
@@ -204,7 +208,7 @@ describe('LearningSection', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.card-header h2')?.textContent).toContain(
-      'Strefa Nauki',
+      'Nauka',
     );
     expect(fixture.nativeElement.querySelector('display-cards')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.start-button')).toBeNull();
@@ -213,5 +217,17 @@ describe('LearningSection', () => {
     expect(
       fixture.nativeElement.querySelector('.learning-card > .button-wrapper .browse-button'),
     ).toBeNull();
+  });
+
+  it('should restore leaderboard and flashcard-browser views from localStorage on init', () => {
+    localStorage.setItem(LEARNING_VIEW_STORAGE_KEY, JSON.stringify('leaderboard'));
+    const lbFixture = TestBed.createComponent(LearningSection);
+    lbFixture.detectChanges();
+    expect(lbFixture.componentInstance.activeView()).toBe('leaderboard');
+
+    localStorage.setItem(LEARNING_VIEW_STORAGE_KEY, JSON.stringify('flashcard-browser'));
+    const browserFixture = TestBed.createComponent(LearningSection);
+    browserFixture.detectChanges();
+    expect(browserFixture.componentInstance.activeView()).toBe('flashcard-browser');
   });
 });

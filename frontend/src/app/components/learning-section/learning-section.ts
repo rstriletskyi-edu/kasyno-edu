@@ -1,23 +1,30 @@
 import {
   Component,
+  DestroyRef,
   HostListener,
-  OnDestroy,
   OnInit,
   computed,
   inject,
   signal,
   output,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   DisplayCards,
   FLASHCARD_STATE_STORAGE_KEY,
   FlashcardState,
 } from './display-cards/display-cards';
-import { Leaderboard_Questions } from './leaderboard/leaderboard_questions/leaderboard_questions';
-import { FlashcardBrowser } from './flashcard-browser/flashcard-browser';
+import {
+  Leaderboard_Questions,
+  LEADERBOARD_QUESTIONS_STATE_KEY,
+} from './leaderboard/leaderboard_questions/leaderboard_questions';
+import {
+  FlashcardBrowser,
+  FLASHCARD_BROWSER_PAGE_STORAGE_KEY,
+} from './flashcard-browser/flashcard-browser';
 import { LlmEvalService, LlmSessionRequest } from '../../services/llm-eval.service';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subscription } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { LocalStorageService } from '../../services/local-storage.service';
 import { SessionStorageService } from '../../services/session-storage.service';
 import {
@@ -27,6 +34,7 @@ import {
 
 export type LearningView = 'menu' | 'display-cards' | 'leaderboard' | 'flashcard-browser';
 export const RESET_LEARNING_SESSION_EVENT = 'reset-learning-session';
+export const LEARNING_VIEW_STORAGE_KEY = 'learning_section_view';
 
 @Component({
   imports: [DisplayCards, Leaderboard_Questions, FlashcardBrowser],
@@ -34,12 +42,13 @@ export const RESET_LEARNING_SESSION_EVENT = 'reset-learning-session';
   styleUrl: './learning-section.css',
   templateUrl: './learning-section.html',
 })
-export class LearningSection implements OnInit, OnDestroy {
+export class LearningSection implements OnInit {
   private static hasActiveInAppSession = false;
 
   protected evalService = inject(LlmEvalService);
   protected storageService = inject(LocalStorageService);
   protected sessionStorageService = inject(SessionStorageService);
+  private readonly destroyRef = inject(DestroyRef);
 
   private sessionSubscription: Subscription | null = null;
   private verifySubscription: Subscription | null = null;
@@ -59,6 +68,10 @@ export class LearningSection implements OnInit, OnDestroy {
   readonly returnToHome = output<void>();
   readonly openLeaderboards = output<void>();
   readonly displayCardVisible = computed(() => this.activeView() === 'display-cards');
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.cancelSessionRequest());
+  }
 
   static clearInAppSessionFlag(): void {
     LearningSection.hasActiveInAppSession = false;
@@ -85,6 +98,13 @@ export class LearningSection implements OnInit, OnDestroy {
       });
     }
 
+    const savedView = this.storageService.getItem<LearningView>(LEARNING_VIEW_STORAGE_KEY);
+    if (savedView === 'leaderboard' || savedView === 'flashcard-browser') {
+      this.activeView.set(savedView);
+      this.pushSessionHistoryState();
+      return;
+    }
+
     const savedFlashcardState = this.sessionStorageService.getItem<FlashcardState>(
       FLASHCARD_STATE_STORAGE_KEY,
     );
@@ -95,10 +115,6 @@ export class LearningSection implements OnInit, OnDestroy {
       this.pushSessionHistoryState();
       this.verifyOrRecoverSession(savedFlashcardState);
     }
-  }
-
-  ngOnDestroy() {
-    this.cancelSessionRequest();
   }
 
   @HostListener('window:popstate')
@@ -120,23 +136,28 @@ export class LearningSection implements OnInit, OnDestroy {
     this.errorMessage.set('');
     this.loading.set(true);
 
-    this.sessionSubscription = this.evalService.getLlmSession(this.llmSessionRequest()).subscribe({
-      next: (sessionId) => {
-        this.loading.set(false);
-        if (sessionId === null || sessionId.trim() === '') {
+    this.sessionSubscription = this.evalService
+      .getLlmSession(this.llmSessionRequest())
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: (sessionId) => {
+          if (sessionId === null || sessionId.trim() === '') {
+            this.error.set(true);
+            this.errorMessage.set('Nie udało się utworzyć sesji uczenia');
+            return;
+          }
+          this.storageService.removeItem(LEARNING_VIEW_STORAGE_KEY);
+          this.sessionStorageService.removeItem(FLASHCARD_STATE_STORAGE_KEY);
+          LearningSection.hasActiveInAppSession = true;
+          this.sessionId.set(sessionId);
+          this.activeView.set('display-cards');
+          this.pushSessionHistoryState();
+        },
+        error: (err: HttpErrorResponse) => {
           this.error.set(true);
-          this.errorMessage.set('Nie udało się utworzyć sesji uczenia');
-          return;
-        }
-        this.sessionStorageService.removeItem(FLASHCARD_STATE_STORAGE_KEY);
-        LearningSection.hasActiveInAppSession = true;
-        this.sessionId.set(sessionId);
-        this.activeView.set('display-cards');
-        this.pushSessionHistoryState();
-      },
-      error: (err: HttpErrorResponse) => {
-        this.loading.set(false);
-        this.error.set(true);
 
         let message = 'Nie udało się utworzyć sesji uczenia';
         const statusCode = err.status ?? err.error?.status;
@@ -172,6 +193,7 @@ export class LearningSection implements OnInit, OnDestroy {
     this.error.set(false);
     this.errorMessage.set('');
     this.activeView.set('leaderboard');
+    this.storageService.setItem<LearningView>(LEARNING_VIEW_STORAGE_KEY, 'leaderboard');
     this.pushSessionHistoryState();
 
     this.openLeaderboards.emit();
@@ -187,12 +209,16 @@ export class LearningSection implements OnInit, OnDestroy {
     this.error.set(false);
     this.errorMessage.set('');
     this.activeView.set('flashcard-browser');
+    this.storageService.setItem<LearningView>(LEARNING_VIEW_STORAGE_KEY, 'flashcard-browser');
     this.pushSessionHistoryState();
   }
 
   goBackToMenu(fromPopState = false) {
     this.cancelSessionRequest();
     LearningSection.hasActiveInAppSession = false;
+    this.storageService.removeItem(LEARNING_VIEW_STORAGE_KEY);
+    this.storageService.removeItem(FLASHCARD_BROWSER_PAGE_STORAGE_KEY);
+    this.storageService.removeItem(LEADERBOARD_QUESTIONS_STATE_KEY);
     this.sessionStorageService.removeItem(FLASHCARD_STATE_STORAGE_KEY);
     this.activeView.set('menu');
     this.sessionId.set(null);
@@ -212,7 +238,7 @@ export class LearningSection implements OnInit, OnDestroy {
     }
 
     this.verifySubscription?.unsubscribe();
-    this.verifySubscription = verification$.subscribe({
+    this.verifySubscription = verification$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         LearningSection.hasActiveInAppSession = true;
       },
@@ -228,7 +254,10 @@ export class LearningSection implements OnInit, OnDestroy {
 
   private silentlyRecreateSession(savedState: FlashcardState): void {
     this.sessionSubscription?.unsubscribe();
-    this.sessionSubscription = this.evalService.getLlmSession(this.llmSessionRequest()).subscribe({
+    this.sessionSubscription = this.evalService
+      .getLlmSession(this.llmSessionRequest())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: (newSessionId) => {
         if (!newSessionId || newSessionId.trim() === '') {
           this.goBackToMenu();
