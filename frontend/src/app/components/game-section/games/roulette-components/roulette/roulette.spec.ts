@@ -159,6 +159,30 @@ describe('Roulette', () => {
     expect(fixture.nativeElement.textContent).toContain('Oczekiwanie na wynik z serwera');
     expect(fixture.nativeElement.querySelector('.spin-button').disabled).toBe(true);
   });
+
+  it('blocks spinning and wheel animation when balance is lower than stake', async () => {
+    users.getMe.mockReturnValue(of({ profile: { credits: 5 } }));
+    const lowBalanceFixture = TestBed.createComponent(Roulette);
+    lowBalanceFixture.detectChanges();
+    await lowBalanceFixture.whenStable();
+    lowBalanceFixture.detectChanges();
+
+    const spinButton = lowBalanceFixture.nativeElement.querySelector(
+      '.spin-button',
+    ) as HTMLButtonElement;
+    const wheel = lowBalanceFixture.nativeElement.querySelector('.wheel-face') as SVGElement;
+
+    expect(spinButton.disabled).toBe(true);
+    expect(lowBalanceFixture.nativeElement.textContent).toContain(
+      'Masz za mało żetonów na tę stawkę.',
+    );
+
+    spinButton.click();
+    lowBalanceFixture.detectChanges();
+
+    expect(client.spin).not.toHaveBeenCalled();
+    expect(wheel.style.transform).toBe('rotate(0deg)');
+  });
 });
 
 function createTransformTransitionEnd(): TransitionEvent {

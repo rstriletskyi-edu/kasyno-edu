@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
 import { CurrentUserService } from '../../../../../services/current-user.service';
 import {
   RouletteClient,
@@ -119,6 +120,7 @@ export class Roulette implements OnInit {
   protected readonly wheelRotation = signal(0);
   protected readonly roundResult = signal<RuletaSpinResponse | null>(null);
   protected readonly balance = signal(0);
+  protected readonly balanceLoaded = signal(false);
   protected readonly waitingForResult = signal(false);
   protected readonly wheelAnimating = signal(false);
   protected readonly errorMessage = signal('');
@@ -131,6 +133,12 @@ export class Roulette implements OnInit {
     const amount = this.stake();
     return amount !== null && Number.isInteger(amount) && amount >= 1 && amount <= 1000;
   });
+  protected readonly hasInsufficientBalance = computed(() => {
+    const amount = this.stake();
+    return (
+      this.balanceLoaded() && amount !== null && this.stakeIsValid() && amount > this.balance()
+    );
+  });
   protected readonly insideSelectionIsValid = computed(() => {
     const bet = this.selectedBet();
     const selected = this.selectedNumbers();
@@ -142,16 +150,21 @@ export class Roulette implements OnInit {
   });
   protected readonly canSpin = computed(
     () =>
+      this.balanceLoaded() &&
       !this.waitingForResult() &&
       !this.wheelAnimating() &&
       this.stakeIsValid() &&
+      !this.hasInsufficientBalance() &&
       (this.betMode() === 'outside' || this.insideSelectionIsValid()),
   );
 
   ngOnInit(): void {
     this.users
       .getMe()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.balanceLoaded.set(true)),
+      )
       .subscribe({
         next: (user) => this.balance.set(user.profile.credits),
         error: () => this.errorMessage.set('Nie udało się pobrać salda konta.'),

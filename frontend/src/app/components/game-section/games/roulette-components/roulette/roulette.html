@@ -1,15 +1,6 @@
 <main class="roulette">
   <header class="roulette-header">
-    <div>
-      <p class="eyebrow">Ruletka europejska</p>
       <h1>Ruletka</h1>
-    </div>
-    <div class="header-account">
-      <p class="header-note">Wybierz zakład, ustaw stawkę i zakręć</p>
-      <p class="balance">
-        Saldo: <strong>{{ balance() }} żetonów</strong>
-      </p>
-    </div>
   </header>
 
   <section class="game-stage" aria-label="Koło ruletki i wynik rundy">
@@ -240,6 +231,8 @@
       </p>
       @if (stake() !== null && !stakeIsValid()) {
         <p class="validation-message" role="alert">Stawka musi być liczbą całkowitą od 1 do 1000.</p>
+      } @else if (hasInsufficientBalance()) {
+        <p class="validation-message" role="alert">Masz za mało żetonów na tę stawkę.</p>
       }
     </div>
 
