@@ -31,7 +31,7 @@ export class SignIn {
     try {
       const user = await this.auth.signIn(this.email, this.password);
       await this.syncCurrentUser(user.emailVerified);
-      await this.router.navigate([user.emailVerified ? '/dashboard' : '/auth/account-activation']);
+      await this.router.navigate([user.emailVerified ? '/home' : '/auth/account-activation']);
     } catch (error) {
       this.errorMessage.set(firebaseErrorMessage(error));
     } finally {
@@ -47,7 +47,7 @@ export class SignIn {
       const user = await this.auth.signInWithGoogle();
       await this.registerProfile();
       await this.syncCurrentUser(user.emailVerified);
-      await this.router.navigate([user.emailVerified ? '/dashboard' : '/auth/account-activation']);
+      await this.router.navigate([user.emailVerified ? '/home' : '/auth/account-activation']);
     } catch (error) {
       this.errorMessage.set(firebaseErrorMessage(error));
     } finally {
@@ -63,7 +63,7 @@ export class SignIn {
       const user = await this.auth.signInWithFacebook();
       await this.registerProfile();
       await this.syncCurrentUser(user.emailVerified);
-      await this.router.navigate([user.emailVerified ? '/dashboard' : '/auth/account-activation']);
+      await this.router.navigate([user.emailVerified ? '/home' : '/auth/account-activation']);
     } catch (error) {
       this.errorMessage.set(firebaseErrorMessage(error));
     } finally {
