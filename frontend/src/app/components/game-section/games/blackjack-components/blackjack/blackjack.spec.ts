@@ -89,4 +89,19 @@ describe('Blackjack', () => {
     expect(restoredFixture.componentInstance.game()?.game_id).toBe('bj-42');
     expect(restoredFixture.componentInstance.stake()).toBe(25);
   });
+
+  it('opens exit modal with full-screen interaction lock and ignores duplicate exit requests', () => {
+    component.game.set(MOCK_ACTIVE_GAME);
+    const onExited = vi.fn();
+    const duplicateOnStayed = vi.fn();
+
+    expect(component.requestExit(onExited)).toBe(false);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.exit-dialog-screen-lock')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.exit-dialog-backdrop')).not.toBeNull();
+
+    expect(component.requestExit(vi.fn(), duplicateOnStayed)).toBe(false);
+    expect(duplicateOnStayed).toHaveBeenCalledOnce();
+  });
 });

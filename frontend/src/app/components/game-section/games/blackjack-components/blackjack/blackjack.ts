@@ -105,7 +105,8 @@ export class Blackjack implements OnInit {
       onExited?.();
       return true;
     }
-    if (this.loading()) {
+    if (this.loading() || this.exitPromptOpen()) {
+      onStayed?.();
       return false;
     }
 
