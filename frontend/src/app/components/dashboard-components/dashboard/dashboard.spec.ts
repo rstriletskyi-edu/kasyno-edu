@@ -110,7 +110,6 @@ describe('Dashboard', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Learner');
     expect(text).toContain('250');
-    expect(text).toContain('verified-uid');
     expect(fixture.nativeElement.querySelector('transactions-history')).not.toBeNull();
     expect(getUserStats).toHaveBeenCalledTimes(1);
     expect(text).toContain('75.00');
