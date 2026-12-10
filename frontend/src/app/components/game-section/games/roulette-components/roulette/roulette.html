@@ -32,17 +32,6 @@
 
     <div class="round-panel" aria-live="polite">
       @if (showRound() && roundResult(); as round) {
-        <p class="eyebrow">Ostatni obrót</p>
-        <div
-          class="winning-pocket"
-          [class.green]="round.color === 'green'"
-          [class.red]="round.color === 'red'"
-          [class.black]="round.color === 'black'"
-        >
-          <span class="pocket-caption">Wylosowane pole</span>
-          <span class="pocket-number">{{ round.winning_number }}</span>
-          <span class="pocket-color">{{ pocketColorLabel(round.color) }}</span>
-        </div>
         <p
           class="round-outcome"
           [class.positive]="round.net_profit > 0"
@@ -56,39 +45,29 @@
             Zwrot stawki
           }
         </p>
+        <div
+          class="winning-pocket"
+          [class.green]="round.color === 'green'"
+          [class.red]="round.color === 'red'"
+          [class.black]="round.color === 'black'"
+        >
+          <span class="pocket-number">{{ round.winning_number }}</span>
+          <span class="pocket-color">{{ pocketColorLabel(round.color) }}</span>
+        </div>
         <dl class="round-values">
           <div>
             @if (round.total_payout > 0) {
-              <dt>Wygrana</dt>
-              <dd>+{{ round.total_payout }} żetonów</dd>
+              <dd class="positive">+{{ round.total_payout }} żetonów</dd>
             } @else {
-              <dt>Przegrana</dt>
-              <dd>-{{ round.total_bet }} żetonów</dd>
+              <dd class="negative">-{{ round.total_bet }} żetonów</dd>
             }
-          </div>
-          <div>
-            <dt>Nowe saldo</dt>
-            <dd>{{ round.new_balance }} żetonów</dd>
           </div>
         </dl>
       } @else if (waitingForResult()) {
         <p class="eyebrow">Obrót w toku</p>
         <div class="waiting-indicator" aria-hidden="true"></div>
-        <p class="waiting-message">
-          @if (wheelAnimating()) {
-            Koło się kręci…
-          } @else {
-            Oczekiwanie na wynik z serwera…
-          }
-        </p>
       } @else if (errorMessage()) {
-        <div class="waiting-indicator idle" aria-hidden="true">i</div>
-        <p class="eyebrow">Błąd obrotu</p>
         <p class="waiting-message" role="alert">{{ errorMessage() }}</p>
-      } @else {
-        <p class="eyebrow">Gotowy do gry</p>
-        <div class="waiting-indicator idle" aria-hidden="true">?</div>
-        <p class="waiting-message">Tutaj pojawi się wynik rundy.</p>
       }
     </div>
   </section>
@@ -138,21 +117,50 @@
         }
       </div>
 
-      <div class="number-table" role="group" aria-label="Tabela liczb ruletki">
-        @for (number of numbers; track number) {
-          <button
-            type="button"
-            class="number-cell"
-            [class.green]="number === 0"
-            [class.red]="number !== 0 && pocketColor(number) === 'red'"
-            [class.black]="number !== 0 && pocketColor(number) === 'black'"
-            [class.selected]="isNumberSelected(number)"
-            [attr.aria-pressed]="isNumberSelected(number)"
-            [attr.aria-label]="'Pole ' + number"
-            (click)="toggleNumber(number)"
-          >
-            {{ number }}
-          </button>
+      <div class="inside-dropdowns" role="group" aria-label="Wybór liczb zakładu wewnętrznego">
+        @for (slot of numberSlots(); track $index; let slotIndex = $index) {
+          <div class="number-dropdown">
+            <button
+              type="button"
+              class="number-dropdown-toggle"
+              [class.green]="slot === 0"
+              [class.red]="slot !== null && slot !== 0 && pocketColor(slot) === 'red'"
+              [class.black]="slot !== null && slot !== 0 && pocketColor(slot) === 'black'"
+              [attr.aria-expanded]="openNumberDropdown() === slotIndex"
+              (click)="toggleNumberDropdown(slotIndex, $event)"
+            >
+              <span class="dropdown-slot-label">
+                @if (numberSlots().length === 1) {
+                  Liczba:
+                } @else {
+                  Liczba {{ slotIndex + 1 }}:
+                }
+              </span>
+              <strong>{{ slot !== null ? slot : 'Wybierz' }}</strong>
+              <span class="dropdown-caret" [class.open]="openNumberDropdown() === slotIndex">▾</span>
+            </button>
+
+            @if (openNumberDropdown() === slotIndex) {
+              <div class="number-dropdown-menu" role="listbox">
+                @for (number of availableNumbersForSlot(slotIndex); track number) {
+                  <button
+                    type="button"
+                    role="option"
+                    class="number-option"
+                    [class.green]="number === 0"
+                    [class.red]="number !== 0 && pocketColor(number) === 'red'"
+                    [class.black]="number !== 0 && pocketColor(number) === 'black'"
+                    [class.selected]="slot === number"
+                    [attr.aria-selected]="slot === number"
+                    [attr.aria-label]="'Pole ' + number"
+                    (click)="selectNumberForSlot(slotIndex, number)"
+                  >
+                    {{ number }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
         }
       </div>
       @if (selectedNumbers().length > 0 && !insideSelectionIsValid()) {

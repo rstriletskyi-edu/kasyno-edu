@@ -2,6 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
+  ElementRef,
+  HostListener,
   OnInit,
   computed,
   effect,
@@ -58,6 +60,51 @@ const OUTSIDE_BETS: { type: RuletaBetType; label: string }[] = [
   { type: 'column', label: 'Kolumna · 2:1' },
 ];
 
+function buildValidInsideCombinations(): Record<string, number[][]> {
+  const straight: number[][] = Array.from({ length: 37 }, (_, number) => [number]);
+
+  const split: number[][] = [
+    [0, 1],
+    [0, 2],
+    [0, 3],
+  ];
+  for (let row = 0; row < 12; row++) {
+    const base = row * 3 + 1;
+    split.push([base, base + 1], [base + 1, base + 2]);
+    if (row < 11) {
+      split.push([base, base + 3], [base + 1, base + 4], [base + 2, base + 5]);
+    }
+  }
+
+  const street: number[][] = [
+    [0, 1, 2],
+    [0, 2, 3],
+  ];
+  for (let row = 0; row < 12; row++) {
+    const base = row * 3 + 1;
+    street.push([base, base + 1, base + 2]);
+  }
+
+  const corner: number[][] = [[0, 1, 2, 3]];
+  for (let row = 0; row < 11; row++) {
+    const base = row * 3 + 1;
+    corner.push(
+      [base, base + 1, base + 3, base + 4],
+      [base + 1, base + 2, base + 4, base + 5],
+    );
+  }
+
+  const six_line: number[][] = [];
+  for (let row = 0; row < 11; row++) {
+    const base = row * 3 + 1;
+    six_line.push([base, base + 1, base + 2, base + 3, base + 4, base + 5]);
+  }
+
+  return { straight, split, street, corner, six_line };
+}
+
+const VALID_INSIDE_COMBINATIONS = buildValidInsideCombinations();
+
 function polarPoint(radius: number, degrees: number): { x: number; y: number } {
   const radians = (degrees * Math.PI) / 180;
   return {
@@ -106,6 +153,7 @@ export class Roulette implements OnInit {
   private readonly client = inject(RouletteClient);
   private readonly users = inject(CurrentUserService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly elementRef = inject(ElementRef<HTMLElement>);
 
   protected readonly insideBets = INSIDE_BETS;
   protected readonly outsideBets = OUTSIDE_BETS;
@@ -114,7 +162,13 @@ export class Roulette implements OnInit {
   protected readonly wheelPockets = createWheelPockets();
   protected readonly betMode = signal<RuletaBetMode>('outside');
   protected readonly betType = signal<RuletaBetType>('red');
-  protected readonly selectedNumbers = signal<number[]>([]);
+  protected readonly numberSlots = signal<(number | null)[]>([]);
+  protected readonly openNumberDropdown = signal<number | null>(null);
+  protected readonly selectedNumbers = computed(() =>
+    this.numberSlots()
+      .filter((number): number is number => number !== null)
+      .sort((a, b) => a - b),
+  );
   protected readonly selection = signal<1 | 2 | 3>(1);
   protected readonly stake = signal<number | null>(10);
   protected readonly wheelRotation = signal(0);
@@ -178,32 +232,91 @@ export class Roulette implements OnInit {
         untracked(() => this.presentResult(result));
       }
     });
+
+    this.destroyRef.onDestroy(() => {
+      const result = this.roundResult();
+      if (result && !this.showRound()) {
+        this.users.updateCredits(result.new_balance);
+      }
+    });
+  }
+
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    this.openNumberDropdown.set(null);
+  }
+
+  @HostListener('document:click', ['$event'])
+  protected onDocumentClick(event: MouseEvent): void {
+    if (this.openNumberDropdown() === null) {
+      return;
+    }
+    const target = event.target as Node | null;
+    if (target && !this.elementRef.nativeElement.contains(target)) {
+      this.openNumberDropdown.set(null);
+    }
   }
 
   protected setBetMode(mode: RuletaBetMode): void {
     this.betMode.set(mode);
     this.betType.set(mode === 'inside' ? 'straight' : 'red');
-    this.selectedNumbers.set([]);
+    this.numberSlots.set(mode === 'inside' ? [null] : []);
+    this.openNumberDropdown.set(null);
     this.selection.set(1);
   }
 
   protected setBetType(type: RuletaBetType): void {
     this.betType.set(type);
-    this.selectedNumbers.set([]);
+    const required = INSIDE_BETS.find((bet) => bet.type === type)?.requiredNumbers ?? 0;
+    this.numberSlots.set(
+      this.betMode() === 'inside' ? Array.from({ length: required }, () => null) : [],
+    );
+    this.openNumberDropdown.set(null);
     this.selection.set(1);
   }
 
-  protected toggleNumber(number: number): void {
-    const current = this.selectedNumbers();
-    if (current.includes(number)) {
-      this.selectedNumbers.set(current.filter((selected) => selected !== number));
-      return;
+  protected toggleNumberDropdown(slotIndex: number, event: MouseEvent): void {
+    event.stopPropagation();
+    this.openNumberDropdown.update((current) => (current === slotIndex ? null : slotIndex));
+  }
+
+  protected availableNumbersForSlot(slotIndex: number): number[] {
+    const combinations = VALID_INSIDE_COMBINATIONS[this.betType()] ?? [];
+    const otherSelected = this.numberSlots().filter(
+      (number, index): number is number => index !== slotIndex && number !== null,
+    );
+
+    const matching = combinations.filter((combo) =>
+      otherSelected.every((selected) => combo.includes(selected)),
+    );
+
+    const available = new Set<number>();
+    for (const combo of matching) {
+      for (const value of combo) {
+        if (!otherSelected.includes(value)) {
+          available.add(value);
+        }
+      }
     }
 
-    const required = this.selectedBet()?.requiredNumbers ?? 0;
-    if (current.length < required) {
-      this.selectedNumbers.set([...current, number].sort((a, b) => a - b));
+    return [...available].sort((a, b) => a - b);
+  }
+
+  protected selectNumberForSlot(slotIndex: number, value: number): void {
+    const nextSlots = [...this.numberSlots()];
+    nextSlots[slotIndex] = value;
+
+    const chosen = nextSlots.filter((number): number is number => number !== null);
+    const combinations = VALID_INSIDE_COMBINATIONS[this.betType()] ?? [];
+    const stillValid = combinations.some((combo) => chosen.every((num) => combo.includes(num)));
+
+    if (!stillValid) {
+      this.numberSlots.set(nextSlots.map((_, index) => (index === slotIndex ? value : null)));
+    } else {
+      this.numberSlots.set(nextSlots);
     }
+
+    this.openNumberDropdown.set(null);
   }
 
   protected setSelection(value: number): void {
@@ -256,22 +369,20 @@ export class Roulette implements OnInit {
     }
 
     this.waitingForResult.set(true);
-    this.wheelAnimating.set(true);
+    this.wheelAnimating.set(false);
     this.errorMessage.set('');
     this.showRound.set(false);
     this.roundResult.set(null);
-    this.wheelRotation.update((rotation) => rotation + 4 * 360 + 108);
     this.client
       .spin({ bets: [bet] })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {
           this.roundResult.set(result);
-          this.balance.set(result.new_balance);
-          this.users.updateCredits(result.new_balance);
         },
         error: (error: HttpErrorResponse) => {
           this.waitingForResult.set(false);
+          this.wheelAnimating.set(false);
           this.errorMessage.set(this.errorFor(error));
         },
       });
@@ -283,7 +394,11 @@ export class Roulette implements OnInit {
     }
 
     this.wheelAnimating.set(false);
-    if (this.showRound()) {
+    const result = this.roundResult();
+    if (result && !this.showRound()) {
+      this.balance.set(result.new_balance);
+      this.users.updateCredits(result.new_balance);
+      this.showRound.set(true);
       this.waitingForResult.set(false);
     }
   }
@@ -299,11 +414,11 @@ export class Roulette implements OnInit {
     const pointerAngle = -90;
     const alignment = (((pointerAngle - currentRotation - pocketCenterAngle) % 360) + 360) % 360;
 
-    this.wheelRotation.set(currentRotation + 3 * 360 + alignment);
+    this.wheelRotation.set(currentRotation + 5 * 360 + alignment);
     this.waitingForResult.set(true);
     this.wheelAnimating.set(true);
     this.errorMessage.set('');
-    this.showRound.set(true);
+    this.showRound.set(false);
   }
 
   private errorFor(error: HttpErrorResponse): string {

@@ -71,15 +71,51 @@ describe('Roulette', () => {
     });
   });
 
-  it('submits the selected number bet to the backend', () => {
+  it('submits the selected number bet from inside dropdown to the backend', () => {
     fixture.nativeElement.querySelectorAll('.bet-mode button')[1].click();
     fixture.detectChanges();
-    fixture.nativeElement.querySelectorAll('.number-cell')[7].click();
+    fixture.nativeElement.querySelector('.number-dropdown-toggle').click();
+    fixture.detectChanges();
+    fixture.nativeElement.querySelectorAll('.number-option')[7].click();
     fixture.detectChanges();
     fixture.nativeElement.querySelector('.spin-button').click();
 
     expect(client.spin).toHaveBeenCalledWith({
       bets: [{ bet_type: 'straight', numbers: [7], amount: 10 }],
+    });
+  });
+
+  it('renders multiple dropdowns for split bet and colors valid neighbor options', () => {
+    fixture.nativeElement.querySelectorAll('.bet-mode button')[1].click();
+    fixture.detectChanges();
+    fixture.nativeElement.querySelectorAll('.bet-type-list button')[1].click();
+    fixture.detectChanges();
+
+    const toggles = fixture.nativeElement.querySelectorAll(
+      '.number-dropdown-toggle',
+    ) as NodeListOf<HTMLButtonElement>;
+    expect(toggles.length).toBe(2);
+
+    toggles[0].click();
+    fixture.detectChanges();
+    fixture.nativeElement.querySelectorAll('.number-option')[7].click();
+    fixture.detectChanges();
+
+    toggles[1].click();
+    fixture.detectChanges();
+    const secondOptions = Array.from(
+      fixture.nativeElement.querySelectorAll('.number-option'),
+    ) as HTMLButtonElement[];
+    expect(secondOptions.map((option) => option.textContent?.trim())).toEqual(['4', '8', '10']);
+    expect(secondOptions[0].classList.contains('black')).toBe(true);
+    expect(secondOptions[1].classList.contains('black')).toBe(true);
+
+    secondOptions[1].click();
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.spin-button').click();
+
+    expect(client.spin).toHaveBeenCalledWith({
+      bets: [{ bet_type: 'split', numbers: [7, 8], amount: 10 }],
     });
   });
 
@@ -106,18 +142,27 @@ describe('Roulette', () => {
     });
   });
 
-  it('displays the backend result and updates the shared account balance', async () => {
+  it('displays the backend result and updates the shared account balance only after wheel animation ends', async () => {
     fixture.nativeElement.querySelector('.spin-button').click();
     spinResponse.next(ROUND_RESULT);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
+    expect(fixture.nativeElement.textContent).not.toContain('Przegrana');
+    expect(fixture.nativeElement.textContent).toContain('Obrót w toku');
+    expect(users.updateCredits).not.toHaveBeenCalled();
+
+    fixture.nativeElement
+      .querySelector('.wheel-face')
+      .dispatchEvent(createTransformTransitionEnd());
+    fixture.detectChanges();
+
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('0');
     expect(text).toContain('Zielone');
     expect(text).toContain('Przegrana');
-    expect(text).toContain('490 żetonów');
+    expect(text).toContain('-10 żetonów');
     expect(users.updateCredits).toHaveBeenCalledWith(490);
   });
 
@@ -144,34 +189,40 @@ describe('Roulette', () => {
     expect(normalizedRotation).toBeCloseTo(expectedRotation, 5);
   });
 
-  it('shows backend errors and lets the wheel finish before retrying', () => {
+  it('shows backend errors without spinning the wheel and allows immediate retry', () => {
     client.spin.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
     fixture.detectChanges();
 
+    const wheel = fixture.nativeElement.querySelector('.wheel-face') as SVGElement;
     fixture.nativeElement.querySelector('.spin-button').click();
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Masz za mało żetonów');
-    expect(fixture.nativeElement.querySelector('.spin-button').disabled).toBe(true);
-
-    fixture.nativeElement
-      .querySelector('.wheel-face')
-      .dispatchEvent(createTransformTransitionEnd());
-    fixture.detectChanges();
-
+    expect(wheel.style.transform).toBe('rotate(0deg)');
     expect(fixture.nativeElement.querySelector('.spin-button').disabled).toBe(false);
   });
 
-  it('keeps waiting for the server if the wheel animation ends first', () => {
+  it('waits for server before starting a single spin animation and unlocks after transitionend', async () => {
+    const wheel = fixture.nativeElement.querySelector('.wheel-face') as SVGElement;
     fixture.nativeElement.querySelector('.spin-button').click();
     fixture.detectChanges();
-    fixture.nativeElement
-      .querySelector('.wheel-face')
-      .dispatchEvent(createTransformTransitionEnd());
+
+    expect(wheel.style.transform).toBe('rotate(0deg)');
+    expect(fixture.nativeElement.textContent).toContain('Oczekiwanie na wynik');
+    expect(fixture.nativeElement.querySelector('.spin-button').disabled).toBe(true);
+
+    spinResponse.next(ROUND_RESULT);
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Oczekiwanie na wynik z serwera');
+    expect(wheel.style.transform).not.toBe('rotate(0deg)');
     expect(fixture.nativeElement.querySelector('.spin-button').disabled).toBe(true);
+
+    wheel.dispatchEvent(createTransformTransitionEnd());
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.spin-button').disabled).toBe(false);
   });
 
   it('blocks spinning and wheel animation when balance is lower than stake', async () => {
