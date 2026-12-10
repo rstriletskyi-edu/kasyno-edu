@@ -74,7 +74,7 @@
 
   <section class="bet-panel" aria-labelledby="bet-heading">
     <div class="section-heading">
-        <h2 id="bet-heading">Wybierz rodzaj zakładu</h2>
+      <h2 id="bet-heading">Wybierz rodzaj zakładu</h2>
       @if (betMode() === 'inside' && selectedBet(); as bet) {
         <span class="selection-hint"
           >Wybierz {{ bet.requiredNumbers }}
@@ -137,7 +137,9 @@
                 }
               </span>
               <strong>{{ slot !== null ? slot : 'Wybierz' }}</strong>
-              <span class="dropdown-caret" [class.open]="openNumberDropdown() === slotIndex">▾</span>
+              <span class="dropdown-caret" [class.open]="openNumberDropdown() === slotIndex"
+                >▾</span
+              >
             </button>
 
             @if (openNumberDropdown() === slotIndex) {
@@ -236,7 +238,9 @@
         Wybierz żeton lub wpisz liczbę całkowitą od 1 do 1000.
       </p>
       @if (stake() !== null && !stakeIsValid()) {
-        <p class="validation-message" role="alert">Stawka musi być liczbą całkowitą od 1 do 1000.</p>
+        <p class="validation-message" role="alert">
+          Stawka musi być liczbą całkowitą od 1 do 1000.
+        </p>
       } @else if (hasInsufficientBalance()) {
         <p class="validation-message" role="alert">Masz za mało żetonów na tę stawkę.</p>
       }

@@ -4,10 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { CurrentUser, CurrentUserService } from '../../services/current-user.service';
-import {
-  GAME_SECTION_STATE_STORAGE_KEY,
-  GameSection,
-} from './game-section';
+import { GAME_SECTION_STATE_STORAGE_KEY, GameSection } from './game-section';
 
 const MOCK_USER: CurrentUser = {
   uid: 'user-123',
@@ -31,9 +28,7 @@ describe('GameSection', () => {
     isSignedIn = signal(false);
     usersServiceMock = {
       isSignedIn,
-      getMe: vi
-        .fn()
-        .mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 }))),
+      getMe: vi.fn().mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 }))),
     };
 
     await TestBed.configureTestingModule({

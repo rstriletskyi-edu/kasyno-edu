@@ -58,9 +58,7 @@ describe('Roulette', () => {
 
   it('loads the account balance', () => {
     expect(users.getMe).toHaveBeenCalled();
-    expect(
-      (fixture.componentInstance as unknown as { balance: () => number }).balance(),
-    ).toBe(500);
+    expect((fixture.componentInstance as unknown as { balance: () => number }).balance()).toBe(500);
   });
 
   it('submits the default outside red bet to the backend', () => {

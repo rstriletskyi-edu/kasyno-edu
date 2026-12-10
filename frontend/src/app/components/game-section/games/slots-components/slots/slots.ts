@@ -119,10 +119,7 @@ export class Slots implements OnInit {
 
   get canSpin(): boolean {
     return (
-      this.betIsValid &&
-      !this.spinning() &&
-      this.balance() !== null &&
-      !this.hasInsufficientBalance
+      this.betIsValid && !this.spinning() && this.balance() !== null && !this.hasInsufficientBalance
     );
   }
 

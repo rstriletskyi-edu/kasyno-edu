@@ -26,13 +26,15 @@ describe('NavBar', () => {
           { path: 'dashboard', children: [] },
         ]),
         { provide: FirebaseAuthService, useValue: { signOut } },
-        { provide: CurrentUserService, useValue: {
-        credits: signal(0),
-        isSignedIn,
-        getMe: vi.fn().mockReturnValue(of({ profile: { credits: 0 } })),
-        clearMe: vi.fn(),
-      },
-    },
+        {
+          provide: CurrentUserService,
+          useValue: {
+            credits: signal(0),
+            isSignedIn,
+            getMe: vi.fn().mockReturnValue(of({ profile: { credits: 0 } })),
+            clearMe: vi.fn(),
+          },
+        },
       ],
       imports: [NavBar],
     }).compileComponents();

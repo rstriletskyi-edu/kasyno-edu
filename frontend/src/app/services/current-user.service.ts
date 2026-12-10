@@ -16,25 +16,22 @@ export interface CurrentUser {
 @Injectable({ providedIn: 'root' })
 export class CurrentUserService {
   private readonly http = inject(HttpClient);
-  
+
   private readonly _user = signal<CurrentUser | null>(null);
-  
+
   readonly user = this._user.asReadonly();
   readonly isSignedIn = computed(() => this._user() != null);
   readonly credits = computed(() => this._user()?.profile.credits ?? 0);
 
-
   getMe() {
-    return this.http
-      .get<CurrentUser>(`${environment.apiUrl}/auth/me`)
-      .pipe(
-        tap({
-          next: (user) => this._user.set(user),
-          error: (error: unknown) => {
-            if (error instanceof HttpErrorResponse && error.status === 401) this.clearMe();
-          },
-        }),
-      );
+    return this.http.get<CurrentUser>(`${environment.apiUrl}/auth/me`).pipe(
+      tap({
+        next: (user) => this._user.set(user),
+        error: (error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 401) this.clearMe();
+        },
+      }),
+    );
   }
 
   clearMe() {
@@ -42,11 +39,9 @@ export class CurrentUserService {
   }
 
   updateCredits(amount: number) {
-    this._user.update(
-      (u) => (u ? { ...u, profile: { ...u.profile, credits: amount } } : u)
-    );
+    this._user.update((u) => (u ? { ...u, profile: { ...u.profile, credits: amount } } : u));
   }
-  
+
   register() {
     return this.http
       .post<CurrentUser>(`${environment.apiUrl}/auth/register`, {})

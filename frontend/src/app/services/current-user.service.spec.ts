@@ -93,7 +93,9 @@ describe('CurrentUserService state', () => {
     expect(service.isSignedIn()).toBe(true);
 
     const expired = firstValueFrom(service.getMe());
-    http.expectOne(meUrl).flush({ detail: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+    http
+      .expectOne(meUrl)
+      .flush({ detail: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
     await expect(expired).rejects.toMatchObject({ status: 401 });
 
     expect(service.isSignedIn()).toBe(false);

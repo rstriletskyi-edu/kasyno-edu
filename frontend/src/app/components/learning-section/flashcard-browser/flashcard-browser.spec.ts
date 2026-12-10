@@ -2,10 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { FlashcardsService } from '../../../services/flashcards.service';
-import {
-  FLASHCARD_BROWSER_PAGE_STORAGE_KEY,
-  FlashcardBrowser,
-} from './flashcard-browser';
+import { FLASHCARD_BROWSER_PAGE_STORAGE_KEY, FlashcardBrowser } from './flashcard-browser';
 
 describe('FlashcardBrowser', () => {
   let component: FlashcardBrowser;

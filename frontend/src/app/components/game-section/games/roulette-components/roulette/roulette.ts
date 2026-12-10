@@ -88,10 +88,7 @@ function buildValidInsideCombinations(): Record<string, number[][]> {
   const corner: number[][] = [[0, 1, 2, 3]];
   for (let row = 0; row < 11; row++) {
     const base = row * 3 + 1;
-    corner.push(
-      [base, base + 1, base + 3, base + 4],
-      [base + 1, base + 2, base + 4, base + 5],
-    );
+    corner.push([base, base + 1, base + 3, base + 4], [base + 1, base + 2, base + 4, base + 5]);
   }
 
   const six_line: number[][] = [];

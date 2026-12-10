@@ -286,16 +286,29 @@ export class DisplayCards implements OnInit {
       .getConcreteFlashcard(targetId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-      next: (flashcard) => {
-        this.usedIds.set(updatedUsedIds);
-        this.currentCard.set(flashcard);
-        this.answer.set('');
-        this.attemptOnCheating.set(false);
-        this.cheatingShake.set(false);
-        this.answerAnalysis.set(null);
+        next: (flashcard) => {
+          this.usedIds.set(updatedUsedIds);
+          this.currentCard.set(flashcard);
+          this.answer.set('');
+          this.attemptOnCheating.set(false);
+          this.cheatingShake.set(false);
+          this.answerAnalysis.set(null);
 
-        if (wasFlipped) {
-          this.loading.set(false);
+          if (wasFlipped) {
+            this.loading.set(false);
+            this.saveState({
+              currentCardId: flashcard.id,
+              answer: '',
+              usedIds: updatedUsedIds,
+              isFlipped: false,
+              answerAnalysis: null,
+            });
+            return;
+          }
+
+          this.noTransition.set(true);
+          this.flipDirection.set('reverse');
+          this.isFlipped.set(true);
           this.saveState({
             currentCardId: flashcard.id,
             answer: '',
@@ -303,35 +316,22 @@ export class DisplayCards implements OnInit {
             isFlipped: false,
             answerAnalysis: null,
           });
-          return;
-        }
 
-        this.noTransition.set(true);
-        this.flipDirection.set('reverse');
-        this.isFlipped.set(true);
-        this.saveState({
-          currentCardId: flashcard.id,
-          answer: '',
-          usedIds: updatedUsedIds,
-          isFlipped: false,
-          answerAnalysis: null,
-        });
-
-        requestAnimationFrame(() => {
           requestAnimationFrame(() => {
-            this.noTransition.set(false);
-            this.isFlipped.set(false);
-            this.flipDirection.set('forward');
-            this.loading.set(false);
-            this.saveState();
+            requestAnimationFrame(() => {
+              this.noTransition.set(false);
+              this.isFlipped.set(false);
+              this.flipDirection.set('forward');
+              this.loading.set(false);
+              this.saveState();
+            });
           });
-        });
-      },
-      error: () => {
-        this.loadError.set(true);
-        this.loading.set(false);
-      },
-    });
+        },
+        error: () => {
+          this.loadError.set(true);
+          this.loading.set(false);
+        },
+      });
   }
 
   submitAnswer() {

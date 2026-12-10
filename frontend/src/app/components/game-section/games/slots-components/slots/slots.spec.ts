@@ -59,10 +59,26 @@ describe('Slots', () => {
   it('translates backend English detail errors to Polish messages', () => {
     const cases: { status: number; detail: string; expected: string }[] = [
       { status: 0, detail: 'Unknown Error', expected: 'Nie można połączyć się z serwerem gry.' },
-      { status: 400, detail: 'Insufficient credits', expected: 'Masz za mało żetonów na ten zakład.' },
-      { status: 401, detail: 'Missing or invalid Firebase ID token', expected: 'Zaloguj się ponownie, aby zagrać.' },
-      { status: 403, detail: 'Email verification required', expected: 'Potwierdź adres e-mail, aby zagrać.' },
-      { status: 422, detail: 'Bet amount cannot exceed 500', expected: 'Nieprawidłowa kwota zakładu' },
+      {
+        status: 400,
+        detail: 'Insufficient credits',
+        expected: 'Masz za mało żetonów na ten zakład.',
+      },
+      {
+        status: 401,
+        detail: 'Missing or invalid Firebase ID token',
+        expected: 'Zaloguj się ponownie, aby zagrać.',
+      },
+      {
+        status: 403,
+        detail: 'Email verification required',
+        expected: 'Potwierdź adres e-mail, aby zagrać.',
+      },
+      {
+        status: 422,
+        detail: 'Bet amount cannot exceed 500',
+        expected: 'Nieprawidłowa kwota zakładu',
+      },
       { status: 429, detail: 'Too many requests', expected: 'Zbyt wiele prób' },
       { status: 500, detail: 'Internal Server Error', expected: 'Wystąpił błąd serwera gry' },
       { status: 503, detail: 'Service unavailable', expected: 'Gra jest chwilowo niedostępna' },

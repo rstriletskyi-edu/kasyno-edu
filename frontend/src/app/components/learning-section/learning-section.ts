@@ -157,33 +157,33 @@ export class LearningSection implements OnInit {
         error: (err: HttpErrorResponse) => {
           this.error.set(true);
 
-        let message = 'Nie udało się utworzyć sesji uczenia';
-        const statusCode = err.status ?? err.error?.status;
-        const detail = err.error?.detail ?? err.error?.description;
+          let message = 'Nie udało się utworzyć sesji uczenia';
+          const statusCode = err.status ?? err.error?.status;
+          const detail = err.error?.detail ?? err.error?.description;
 
-        switch (statusCode) {
-          case 401:
-            message = 'Użytkownik niezalogowany. Zaloguj się, aby rozpocząć grę.';
-            break;
-          case 403:
-            message = 'Wymagane potwierdzenie adresu email';
-            break;
-          case 503:
-            message = 'Nie skonfigurowano modelu walidacji';
-            break;
-          default:
-            if (detail === 'Missing or invalid Firebase ID token') {
-              message = 'Błąd autoryzacji użytkownika';
-            } else if (detail === 'Email verification required') {
+          switch (statusCode) {
+            case 401:
+              message = 'Użytkownik niezalogowany. Zaloguj się, aby rozpocząć grę.';
+              break;
+            case 403:
               message = 'Wymagane potwierdzenie adresu email';
-            } else if (detail === 'No LLM API key is configured') {
+              break;
+            case 503:
               message = 'Nie skonfigurowano modelu walidacji';
-            }
-            break;
-        }
-        this.errorMessage.set(message);
-      },
-    });
+              break;
+            default:
+              if (detail === 'Missing or invalid Firebase ID token') {
+                message = 'Błąd autoryzacji użytkownika';
+              } else if (detail === 'Email verification required') {
+                message = 'Wymagane potwierdzenie adresu email';
+              } else if (detail === 'No LLM API key is configured') {
+                message = 'Nie skonfigurowano modelu walidacji';
+              }
+              break;
+          }
+          this.errorMessage.set(message);
+        },
+      });
   }
 
   goToLeaderboard(): void {
@@ -256,25 +256,25 @@ export class LearningSection implements OnInit {
       .getLlmSession(this.llmSessionRequest())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-      next: (newSessionId) => {
-        if (!newSessionId || newSessionId.trim() === '') {
+        next: (newSessionId) => {
+          if (!newSessionId || newSessionId.trim() === '') {
+            this.goBackToMenu();
+            return;
+          }
+          LearningSection.hasActiveInAppSession = true;
+          const currentState =
+            this.sessionStorageService.getItem<FlashcardState>(FLASHCARD_STATE_STORAGE_KEY) ??
+            savedState;
+          this.sessionStorageService.setItem<FlashcardState>(FLASHCARD_STATE_STORAGE_KEY, {
+            ...currentState,
+            sessionId: newSessionId,
+          });
+          this.sessionId.set(newSessionId);
+        },
+        error: () => {
           this.goBackToMenu();
-          return;
-        }
-        LearningSection.hasActiveInAppSession = true;
-        const currentState =
-          this.sessionStorageService.getItem<FlashcardState>(FLASHCARD_STATE_STORAGE_KEY) ??
-          savedState;
-        this.sessionStorageService.setItem<FlashcardState>(FLASHCARD_STATE_STORAGE_KEY, {
-          ...currentState,
-          sessionId: newSessionId,
-        });
-        this.sessionId.set(newSessionId);
-      },
-      error: () => {
-        this.goBackToMenu();
-      },
-    });
+        },
+      });
   }
 
   private cancelSessionRequest(): void {

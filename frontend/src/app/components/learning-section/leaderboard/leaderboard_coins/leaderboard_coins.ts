@@ -4,10 +4,7 @@ import { finalize } from 'rxjs';
 
 import { LeaderboardRecord } from '../leaderboard-record';
 import { LeaderboardControlsService } from '../leaderboard-controls.service';
-import {
-  LeaderboardService,
-  LeaderboardResponse,
-} from '../../../../services/leaderboard.service';
+import { LeaderboardService, LeaderboardResponse } from '../../../../services/leaderboard.service';
 
 @Component({
   selector: 'leaderboard-coins',
