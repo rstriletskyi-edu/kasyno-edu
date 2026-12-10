@@ -1,7 +1,6 @@
 <div class="dashboard-wrapper">
   <div class="dashboard-grid">
-    <div class="dashboard-left-column">
-      <!-- Karta 1: Informacje ogólne o użytkowniku i saldo -->
+    <div class="profile-panel">
       <section class="dashboard-card general-info-card" aria-label="Informacje o koncie">
         @if (profileLoading()) {
           <div class="state-placeholder" role="status" aria-live="polite">
@@ -41,7 +40,7 @@
           </div>
         }
 
-        @if (development) {
+        <!--@if (development) {
           <details class="dev-tools">
             <summary>Testowanie lokalnego API (UID i Bearer token)</summary>
             @if (user(); as profile) {
@@ -55,28 +54,129 @@
               <p role="status">{{ tokenMessage() }}</p>
             }
           </details>
-        }
+        }-->
       </section>
 
-      <!-- Karta 2: Statystyki wczytywane kaskadowo po odebraniu user() -->
-      <user-stats
-        [user]="user()"
-        [profileLoading]="profileLoading()"
-        [profileError]="profileError()"
-      />
+      <div class="dashboard-actions">
+        <button type="button" class="return-flashcards-button" (click)="returnToFlashcards()">
+          Powrót do menu
+        </button>
+      </div>
     </div>
 
-    <!-- Prawa kolumna: Historia transakcji -->
+    <section class="dashboard-card flashcards-stats-card" aria-labelledby="flashcards-heading">
+      <div class="card-title-row">
+        <h2 id="flashcards-heading">📚 Nauka z fiszkami</h2>
+      </div>
+
+      @if (profileLoading() || statsLoading()) {
+        <div class="state-placeholder" role="status" aria-live="polite">
+          <div class="spinner" aria-hidden="true"></div>
+          <p class="spinner-text">Wczytywanie statystyk…</p>
+        </div>
+      } @else if (profileError()) {
+        <div class="muted-notice">
+          <p>Statystyki zostaną wczytane po pomyślnym pobraniu profilu użytkownika.</p>
+        </div>
+      } @else if (statsError()) {
+        <div class="error-banner" role="alert">
+          <p>{{ statsError() }}</p>
+          <button
+            type="button"
+            class="retry-button"
+            (click)="retryStats()"
+            [disabled]="statsLoading()"
+          >
+            Spróbuj ponownie
+          </button>
+        </div>
+      } @else if (userStats()?.flashcards; as flashcardStats) {
+        <div class="flashcards-stats-body">
+          <div class="stats-cluster">
+            <h4 class="cluster-title">Jakość i skuteczność odpowiedzi</h4>
+            <div class="cluster-grid cluster-grid--two">
+              <div class="metric-tile metric-tile--featured">
+                <span class="metric-label">Średni wynik oceny</span>
+                <strong class="metric-value metric-value--blue">
+                  {{ flashcardStats.average_score | number: '1.2-2' }}
+                  <span class="metric-unit">/ 100 pkt</span>
+                </strong>
+                <p class="metric-description">
+                  Średnia punktacja odpowiedzi (uwzględnia odpowiedzi częściowe).
+                </p>
+              </div>
+
+              <div class="metric-tile metric-tile--featured">
+                <span class="metric-label">Ścisła skuteczność</span>
+                <strong class="metric-value metric-value--emerald">
+                  {{ flashcardStats.accuracy_rate | number: '1.2-2' }}%
+                </strong>
+                <p class="metric-description">
+                  Odsetek fiszek zaliczonych w pełni poprawnie (bez częściowych).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="stats-cluster">
+            <h4 class="cluster-title">Rozkład odpowiedzi</h4>
+            <div class="cluster-grid cluster-grid--four">
+              <div class="metric-tile">
+                <span class="metric-label">Wszystkie</span>
+                <strong class="metric-value">{{ flashcardStats.answered }}</strong>
+              </div>
+              <div class="metric-tile metric-tile--success">
+                <span class="metric-label">Poprawne</span>
+                <strong class="metric-value">{{ flashcardStats.correct }}</strong>
+              </div>
+              <div class="metric-tile metric-tile--warning">
+                <span class="metric-label">Częściowe</span>
+                <strong class="metric-value">{{ flashcardStats.partial }}</strong>
+              </div>
+              <div class="metric-tile metric-tile--danger">
+                <span class="metric-label">Niepoprawne</span>
+                <strong class="metric-value">{{ flashcardStats.incorrect }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="stats-cluster">
+            <h4 class="cluster-title">Postęp i nagrody</h4>
+            <div class="cluster-grid cluster-grid--two">
+              <div class="metric-tile">
+                <span class="metric-label">Łączna suma punktów</span>
+                <strong class="metric-value">{{ flashcardStats.total_score_sum }} pkt</strong>
+              </div>
+              <div
+                class="metric-tile"
+                [class.metric-tile--success]="flashcardStats.credits_earned > 0"
+                [class.metric-tile--danger]="flashcardStats.credits_earned < 0"
+              >
+                <span class="metric-label">Zdobyte żetony z nauki</span>
+                <strong class="metric-value">
+                  {{ flashcardStats.credits_earned > 0 ? '+' : ''
+                  }}{{ flashcardStats.credits_earned | number: '1.0-0' }} 🪙
+                </strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    </section>
+
     <transactions-history
       [user]="user()"
       [profileLoading]="profileLoading()"
       [profileError]="profileError()"
     />
-  </div>
 
-  <div class="dashboard-actions">
-    <button type="button" class="return-flashcards-button" (click)="returnToFlashcards()">
-      Powrót do fiszek
-    </button>
+    <user-stats
+      [user]="user()"
+      [profileLoading]="profileLoading()"
+      [profileError]="profileError()"
+      (statsLoaded)="onStatsLoaded($event)"
+      (statsLoadingChange)="onStatsLoadingChange($event)"
+      (statsErrorChange)="onStatsErrorChange($event)"
+    />
   </div>
 </div>

@@ -1,130 +1,107 @@
-import { Component, OnInit, output } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { Component, DestroyRef, OnInit, computed, inject, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
 
 import { LeaderboardRecord } from '../leaderboard-record';
-import {
-  LeaderboardService,
-  LeaderboardResponse,
-  LeaderboardEntry,
-} from '../../../../services/leaderboard.service';
-
-type PageSize = 20 | 50 | 100;
+import { LeaderboardControlsService } from '../leaderboard-controls.service';
+import { LeaderboardService, LeaderboardResponse } from '../../../../services/leaderboard.service';
 
 @Component({
   selector: 'leaderboard-coins',
   standalone: true,
   templateUrl: './leaderboard_coins.html',
   styleUrl: './leaderboard_coins.css',
-  imports: [DatePipe],
+  imports: [],
 })
 export class Leaderboard_Coins implements OnInit {
-  constructor(private leaderboardService: LeaderboardService) {}
+  private readonly leaderboardService = inject(LeaderboardService);
+  private readonly controls = inject(LeaderboardControlsService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  pageSize: PageSize = 20;
-  currentPage = 1;
-  totalPages = 1;
+  readonly loading = signal<boolean>(true);
+  readonly error = signal<string | null>(null);
+  readonly updatedAt = signal<string | null>(null);
+  readonly playerRecord = signal<LeaderboardRecord | null>(null);
 
-  leaderboard: LeaderboardRecord[] = [];
-  playerRecord: LeaderboardRecord | null = null;
+  private readonly allRecords = signal<LeaderboardRecord[]>([]);
 
-  loading = true;
-  error: string | null = null;
-  updatedAt: string | null = null;
+  readonly leaderboard = computed(() => {
+    const pageSize = this.controls.pageSize();
+    const startIndex = (this.controls.currentPage() - 1) * pageSize;
+    return this.allRecords().slice(startIndex, startIndex + pageSize);
+  });
 
-  private allRecords: LeaderboardRecord[] = [];
+  readonly isPlayerOnCurrentPage = computed(() => {
+    const playerRank = this.playerRecord()?.rank;
+    return (
+      playerRank !== undefined && this.leaderboard().some((record) => record.rank === playerRank)
+    );
+  });
+
+  readonly visibleRowCount = computed(() => {
+    const extraPlayerRow = this.playerRecord() && !this.isPlayerOnCurrentPage() ? 1 : 0;
+    return Math.max(1, this.leaderboard().length + extraPlayerRow);
+  });
 
   readonly returnToMenuEvent = output<void>();
 
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.controls.setCoinsMeta(0, false, null);
+    });
+  }
+
   ngOnInit(): void {
     this.loadLeaderboard();
-  }
-
-  returnToMenu(): void {
-    this.returnToMenuEvent.emit();
-  }
-
-  changePageSize(size: number): void {
-    if (![20, 50, 100].includes(size)) {
-      return;
-    }
-
-    this.pageSize = size as PageSize;
-    this.currentPage = 1;
-    this.updatePage();
-  }
-
-  previousPage(): void {
-    if (this.currentPage > 1) {
-      this.currentPage--;
-      this.updatePage();
-    }
-  }
-
-  nextPage(): void {
-    if (this.currentPage < this.totalPages) {
-      this.currentPage++;
-      this.updatePage();
-    }
   }
 
   retry(): void {
     this.loadLeaderboard();
   }
 
-  get isPlayerOnCurrentPage(): boolean {
-    const playerRank = this.playerRecord?.rank;
-
-    if (playerRank === undefined) {
-      return false;
-    }
-
-    return this.leaderboard.some((record) => record.rank === playerRank);
-  }
-
   private loadLeaderboard(): void {
-    this.loading = true;
-    this.error = null;
+    this.loading.set(true);
+    this.error.set(null);
+    this.controls.setCoinsMeta(this.allRecords().length, true);
 
-    this.leaderboardService.getCreditsLeaderboard(100).subscribe({
-      next: (response: LeaderboardResponse) => {
-        this.allRecords = response.entries.map((entry) => ({
-          rank: entry.rank,
-          username: entry.display_name,
-          value: entry.value,
-          isCurrentUser: entry.is_current_user,
-        }));
+    this.leaderboardService
+      .getCreditsLeaderboard(100)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.loading.set(false);
+          this.controls.setCoinsMeta(this.allRecords().length, false, this.updatedAt());
+        }),
+      )
+      .subscribe({
+        next: (response: LeaderboardResponse) => {
+          const records = response.entries.map((entry) => ({
+            rank: entry.rank,
+            username: entry.display_name,
+            value: entry.value,
+            isCurrentUser: entry.is_current_user,
+          }));
+          this.allRecords.set(records);
 
-        this.playerRecord = response.current_user
-          ? {
-              rank: response.current_user.rank,
-              username: response.current_user.display_name,
-              value: response.current_user.value,
-              isCurrentUser: true,
-            }
-          : (this.allRecords.find((record) => record.isCurrentUser) ?? null);
+          this.playerRecord.set(
+            response.current_user
+              ? {
+                  rank: response.current_user.rank,
+                  username: response.current_user.display_name,
+                  value: response.current_user.value,
+                  isCurrentUser: true,
+                }
+              : (records.find((record) => record.isCurrentUser) ?? null),
+          );
 
-        this.updatedAt = response.updated_at;
-        this.updatePage();
-        this.loading = false;
-      },
-      error: (err) => {
-        console.error('Error loading credits leaderboard:', err);
-        this.error = 'Nie udało się pobrać rankingu żetonów.';
-        this.allRecords = [];
-        this.leaderboard = [];
-        this.playerRecord = null;
-        this.loading = false;
-      },
-    });
-  }
-
-  private updatePage(): void {
-    this.totalPages = Math.max(1, Math.ceil(this.allRecords.length / this.pageSize));
-
-    this.currentPage = Math.min(Math.max(1, this.currentPage), this.totalPages);
-
-    const startIndex = (this.currentPage - 1) * this.pageSize;
-
-    this.leaderboard = this.allRecords.slice(startIndex, startIndex + this.pageSize);
+          this.updatedAt.set(response.updated_at);
+        },
+        error: () => {
+          this.error.set('Nie udało się pobrać rankingu żetonów.');
+          this.allRecords.set([]);
+          this.playerRecord.set(null);
+          this.updatedAt.set(null);
+        },
+      });
   }
 }

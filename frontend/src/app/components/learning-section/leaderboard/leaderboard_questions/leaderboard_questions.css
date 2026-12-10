@@ -1,85 +1,42 @@
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   width: 100%;
+  min-height: 0;
 }
 
 .leaderboard-container {
   background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 16px;
-  padding: 24px;
+  padding: clamp(14px, 1.8vw, 22px);
+  flex: 1;
   height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
   position: relative;
   box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.25);
-  transition:
-    transform 0.3s ease,
-    box-shadow 0.3s ease,
-    border-color 0.3s ease;
   font-family: 'Inter', sans-serif;
 }
 
 .leaderboard-title {
   text-align: center;
-  font-size: 28px;
-  margin: 0 0 25px;
+  font-size: clamp(1.25rem, 1.8vw, 1.65rem);
+  margin: 0 0 clamp(10px, 1.4vw, 18px);
   color: #ffffff;
-}
-
-.leaderboard-tabs {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  margin-bottom: 25px;
-}
-
-.leaderboard-tabs button {
-  padding: 11px 22px;
-  border: 1px solid #49445c;
-  border-radius: 8px;
-  background: #292735;
-  color: #c9c6d3;
-  font-size: 15px;
-  cursor: pointer;
-  transition: 0.2s ease;
-}
-
-.leaderboard-tabs button:hover {
-  background: #393449;
-  color: white;
-}
-
-.leaderboard-tabs button.active {
-  background: #7548c8;
-  border-color: #9167e0;
-  color: white;
-}
-
-.leaderboard-controls {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  margin-top: 10px;
-  gap: 12px;
-  margin-bottom: 15px;
-  color: #c9c6d3;
-}
-
-.leaderboard-controls select {
-  padding: 8px 12px;
-  background: #292735;
-  border: 1px solid #49445c;
-  border-radius: 6px;
-  color: white;
-  cursor: pointer;
-  outline: none;
+  flex-shrink: 0;
 }
 
 .leaderboard-table-wrapper {
+  flex: 1;
+  min-height: 0;
   width: 100%;
   overflow-x: auto;
+  overflow-y: auto;
   border-radius: 8px;
 }
 
@@ -87,24 +44,30 @@
   width: 100%;
   border-collapse: collapse;
   text-align: left;
+  font-size: clamp(0.8rem, calc(1.22rem - var(--row-count, 10) * 0.014rem), 1.12rem);
 }
 
 .leaderboard-table th {
-  padding: 14px 16px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: clamp(9px, calc(16px - var(--row-count, 10) * 0.16px), 15px) clamp(10px, 1.2vw, 16px);
   background: #302d3d;
   color: #bba2ed;
   font-weight: 600;
   white-space: nowrap;
 }
 
-.leaderboard-table td {
-  padding: 13px 16px;
-  border-bottom: 1px solid #343142;
-}
-
 .leaderboard-table tbody tr {
+  height: clamp(32px, calc(70px - var(--row-count, 10) * 1.4px), 62px);
   background: #242230;
   transition: background 0.2s ease;
+}
+
+.leaderboard-table td {
+  padding: clamp(4px, calc(14px - var(--row-count, 10) * 0.24px), 14px) clamp(10px, 1.2vw, 16px);
+  border-bottom: 1px solid #343142;
+  overflow-wrap: anywhere;
 }
 
 .leaderboard-table tbody tr:hover {
@@ -113,7 +76,7 @@
 
 .leaderboard-table th:first-child,
 .leaderboard-table td:first-child {
-  width: 70px;
+  width: clamp(52px, 6vw, 72px);
   text-align: center;
 }
 
@@ -135,102 +98,47 @@
 .empty-leaderboard,
 .leaderboard-loading {
   text-align: center;
-  padding: 30px;
+  padding: 28px 16px;
   color: #aaa5b8;
 }
 
 .leaderboard-loading {
-  font-size: 16px;
+  font-size: 1rem;
 }
 
-.leaderboard-pagination {
-  position: relative;
-  width: 100%;
-  margin-top: 25px;
-  min-height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.return-button {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-
-  padding: 10px 18px;
-  background: rgba(220, 38, 38, 0.8);
-  border-color: rgba(248, 113, 113, 0.35);
-  border-radius: 7px;
-  color: #c9c6d3;
-  cursor: pointer;
-  transition: 0.2s ease;
-}
-
-.return-button:hover {
-  background: #dc2626;
-}
-
-.pagination-buttons {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 20px;
-}
-
-.pagination-buttons span {
-  color: #c9c6d3;
-  white-space: nowrap;
-}
-
-.pagination-buttons button {
-  padding: 10px 18px;
+.empty-leaderboard button {
+  margin-top: 12px;
+  padding: 8px 16px;
   background: #7548c8;
   border: 1px solid #9167e0;
   border-radius: 7px;
-  color: white;
+  color: #fff;
+  font: inherit;
   cursor: pointer;
-  transition: 0.2s ease;
 }
 
-.pagination-buttons button:hover:not(:disabled) {
-  background: #9065dc;
+@media (max-width: 900px) {
+  .leaderboard-table-wrapper {
+    overflow-y: visible;
+  }
 }
 
-.pagination-buttons button:disabled {
-  background: #302d3d;
-  border-color: #49445c;
-  color: #777383;
-  cursor: not-allowed;
-}
 @media (max-width: 600px) {
   .leaderboard-container {
-    padding: 15px;
+    padding: 12px;
+    border-radius: 12px;
   }
 
-  .leaderboard-tabs {
-    flex-direction: column;
+  .leaderboard-table {
+    font-size: clamp(0.76rem, calc(1.04rem - var(--row-count, 10) * 0.008rem), 0.94rem);
   }
 
-  .leaderboard-tabs button {
-    width: 100%;
-  }
-
-  .leaderboard-controls {
-    justify-content: space-between;
-  }
-
-  .pagination-buttons {
-    gap: 10px;
-  }
-
-  .pagination-buttons button {
-    padding: 9px 12px;
+  .leaderboard-table tbody tr {
+    height: clamp(34px, calc(52px - var(--row-count, 10) * 0.8px), 48px);
   }
 
   .leaderboard-table th,
   .leaderboard-table td {
-    padding: 11px 10px;
+    padding: clamp(6px, calc(12px - var(--row-count, 10) * 0.14px), 11px) 8px;
   }
 }

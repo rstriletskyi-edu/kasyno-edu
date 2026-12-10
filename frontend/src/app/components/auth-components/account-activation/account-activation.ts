@@ -1,4 +1,4 @@
-import { Component, HostListener, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { FirebaseAuthService, firebaseErrorMessage } from '../../../services/firebase-auth.service';
@@ -9,9 +9,10 @@ import { FirebaseAuthService, firebaseErrorMessage } from '../../../services/fir
   styleUrl: '../auth.css',
   templateUrl: './account-activation.html',
 })
-export class AccountActivation implements OnInit, OnDestroy {
+export class AccountActivation implements OnInit {
   private readonly auth = inject(FirebaseAuthService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly email = signal('');
   readonly errorMessage = signal('');
@@ -28,11 +29,10 @@ export class AccountActivation implements OnInit, OnDestroy {
     this.timer = setInterval(() => {
       if (document.visibilityState === 'visible') void this.checkVerification(false);
     }, 5000);
-  }
-
-  ngOnDestroy(): void {
-    this.destroyed = true;
-    clearInterval(this.timer);
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      clearInterval(this.timer);
+    });
   }
 
   @HostListener('window:focus')

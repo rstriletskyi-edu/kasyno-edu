@@ -1,32 +1,44 @@
 import {
   Component,
+  DestroyRef,
   HostListener,
-  OnDestroy,
   OnInit,
   computed,
   inject,
   signal,
   output,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   DisplayCards,
   FLASHCARD_STATE_STORAGE_KEY,
   FlashcardState,
 } from './display-cards/display-cards';
+import { LEADERBOARD_STATE_STORAGE_KEY } from './leaderboard/leaderboard-controls.service';
 import { Leaderboard_Questions } from './leaderboard/leaderboard_questions/leaderboard_questions';
-import { FlashcardBrowser } from './flashcard-browser/flashcard-browser';
+import {
+  FlashcardBrowser,
+  FLASHCARD_BROWSER_PAGE_STORAGE_KEY,
+} from './flashcard-browser/flashcard-browser';
 import { LlmEvalService, LlmSessionRequest } from '../../services/llm-eval.service';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subscription } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { LocalStorageService } from '../../services/local-storage.service';
 import { SessionStorageService } from '../../services/session-storage.service';
+import {
+  LEARNING_VIEW_STORAGE_KEY,
+  RESET_LEARNING_SESSION_EVENT,
+  clearInAppSessionFlag,
+  enableSilentSessionRecovery,
+  hasActiveInAppSession,
+} from '../../services/app-storage-keys';
 import {
   LLM_PROVIDER_STORAGE_KEY,
   LlmProviderSettings,
 } from '../settings-components/ai-provider-settings/ai-provider-settings';
 
 export type LearningView = 'menu' | 'display-cards' | 'leaderboard' | 'flashcard-browser';
-export const RESET_LEARNING_SESSION_EVENT = 'reset-learning-session';
+export { LEARNING_VIEW_STORAGE_KEY, RESET_LEARNING_SESSION_EVENT };
 
 @Component({
   imports: [DisplayCards, Leaderboard_Questions, FlashcardBrowser],
@@ -34,12 +46,11 @@ export const RESET_LEARNING_SESSION_EVENT = 'reset-learning-session';
   styleUrl: './learning-section.css',
   templateUrl: './learning-section.html',
 })
-export class LearningSection implements OnInit, OnDestroy {
-  private static hasActiveInAppSession = false;
-
+export class LearningSection implements OnInit {
   protected evalService = inject(LlmEvalService);
   protected storageService = inject(LocalStorageService);
   protected sessionStorageService = inject(SessionStorageService);
+  private readonly destroyRef = inject(DestroyRef);
 
   private sessionSubscription: Subscription | null = null;
   private verifySubscription: Subscription | null = null;
@@ -60,12 +71,16 @@ export class LearningSection implements OnInit, OnDestroy {
   readonly openLeaderboards = output<void>();
   readonly displayCardVisible = computed(() => this.activeView() === 'display-cards');
 
+  constructor() {
+    this.destroyRef.onDestroy(() => this.cancelSessionRequest());
+  }
+
   static clearInAppSessionFlag(): void {
-    LearningSection.hasActiveInAppSession = false;
+    clearInAppSessionFlag();
   }
 
   static enableSilentSessionRecovery(): void {
-    LearningSection.hasActiveInAppSession = true;
+    enableSilentSessionRecovery();
   }
 
   ngOnInit() {
@@ -85,6 +100,13 @@ export class LearningSection implements OnInit, OnDestroy {
       });
     }
 
+    const savedView = this.storageService.getItem<LearningView>(LEARNING_VIEW_STORAGE_KEY);
+    if (savedView === 'leaderboard' || savedView === 'flashcard-browser') {
+      this.activeView.set(savedView);
+      this.pushSessionHistoryState();
+      return;
+    }
+
     const savedFlashcardState = this.sessionStorageService.getItem<FlashcardState>(
       FLASHCARD_STATE_STORAGE_KEY,
     );
@@ -95,10 +117,6 @@ export class LearningSection implements OnInit, OnDestroy {
       this.pushSessionHistoryState();
       this.verifyOrRecoverSession(savedFlashcardState);
     }
-  }
-
-  ngOnDestroy() {
-    this.cancelSessionRequest();
   }
 
   @HostListener('window:popstate')
@@ -120,51 +138,56 @@ export class LearningSection implements OnInit, OnDestroy {
     this.errorMessage.set('');
     this.loading.set(true);
 
-    this.sessionSubscription = this.evalService.getLlmSession(this.llmSessionRequest()).subscribe({
-      next: (sessionId) => {
-        this.loading.set(false);
-        if (sessionId === null || sessionId.trim() === '') {
+    this.sessionSubscription = this.evalService
+      .getLlmSession(this.llmSessionRequest())
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: (sessionId) => {
+          if (sessionId === null || sessionId.trim() === '') {
+            this.error.set(true);
+            this.errorMessage.set('Nie udało się utworzyć sesji uczenia');
+            return;
+          }
+          this.storageService.removeItem(LEARNING_VIEW_STORAGE_KEY);
+          this.sessionStorageService.removeItem(FLASHCARD_STATE_STORAGE_KEY);
+          enableSilentSessionRecovery();
+          this.sessionId.set(sessionId);
+          this.activeView.set('display-cards');
+          this.pushSessionHistoryState();
+        },
+        error: (err: HttpErrorResponse) => {
           this.error.set(true);
-          this.errorMessage.set('Nie udało się utworzyć sesji uczenia');
-          return;
-        }
-        this.sessionStorageService.removeItem(FLASHCARD_STATE_STORAGE_KEY);
-        LearningSection.hasActiveInAppSession = true;
-        this.sessionId.set(sessionId);
-        this.activeView.set('display-cards');
-        this.pushSessionHistoryState();
-      },
-      error: (err: HttpErrorResponse) => {
-        this.loading.set(false);
-        this.error.set(true);
 
-        let message = 'Nie udało się utworzyć sesji uczenia';
-        const statusCode = err.status ?? err.error?.status;
-        const detail = err.error?.detail ?? err.error?.description;
+          let message = 'Nie udało się utworzyć sesji uczenia';
+          const statusCode = err.status ?? err.error?.status;
+          const detail = err.error?.detail ?? err.error?.description;
 
-        switch (statusCode) {
-          case 401:
-            message = 'Błąd autoryzacji użytkownika';
-            break;
-          case 403:
-            message = 'Wymagane potwierdzenie adresu email';
-            break;
-          case 503:
-            message = 'Nie skonfigurowano modelu walidacji';
-            break;
-          default:
-            if (detail === 'Missing or invalid Firebase ID token') {
-              message = 'Błąd autoryzacji użytkownika';
-            } else if (detail === 'Email verification required') {
+          switch (statusCode) {
+            case 401:
+              message = 'Użytkownik niezalogowany. Zaloguj się, aby rozpocząć grę.';
+              break;
+            case 403:
               message = 'Wymagane potwierdzenie adresu email';
-            } else if (detail === 'No LLM API key is configured') {
+              break;
+            case 503:
               message = 'Nie skonfigurowano modelu walidacji';
-            }
-            break;
-        }
-        this.errorMessage.set(message);
-      },
-    });
+              break;
+            default:
+              if (detail === 'Missing or invalid Firebase ID token') {
+                message = 'Błąd autoryzacji użytkownika';
+              } else if (detail === 'Email verification required') {
+                message = 'Wymagane potwierdzenie adresu email';
+              } else if (detail === 'No LLM API key is configured') {
+                message = 'Nie skonfigurowano modelu walidacji';
+              }
+              break;
+          }
+          this.errorMessage.set(message);
+        },
+      });
   }
 
   goToLeaderboard(): void {
@@ -172,6 +195,7 @@ export class LearningSection implements OnInit, OnDestroy {
     this.error.set(false);
     this.errorMessage.set('');
     this.activeView.set('leaderboard');
+    this.storageService.setItem<LearningView>(LEARNING_VIEW_STORAGE_KEY, 'leaderboard');
     this.pushSessionHistoryState();
 
     this.openLeaderboards.emit();
@@ -187,12 +211,16 @@ export class LearningSection implements OnInit, OnDestroy {
     this.error.set(false);
     this.errorMessage.set('');
     this.activeView.set('flashcard-browser');
+    this.storageService.setItem<LearningView>(LEARNING_VIEW_STORAGE_KEY, 'flashcard-browser');
     this.pushSessionHistoryState();
   }
 
   goBackToMenu(fromPopState = false) {
     this.cancelSessionRequest();
-    LearningSection.hasActiveInAppSession = false;
+    clearInAppSessionFlag();
+    this.storageService.removeItem(LEARNING_VIEW_STORAGE_KEY);
+    this.storageService.removeItem(FLASHCARD_BROWSER_PAGE_STORAGE_KEY);
+    this.storageService.removeItem(LEADERBOARD_STATE_STORAGE_KEY);
     this.sessionStorageService.removeItem(FLASHCARD_STATE_STORAGE_KEY);
     this.activeView.set('menu');
     this.sessionId.set(null);
@@ -207,17 +235,17 @@ export class LearningSection implements OnInit, OnDestroy {
   private verifyOrRecoverSession(savedState: FlashcardState): void {
     const verification$ = this.evalService.verifyLlmSession?.(savedState.sessionId);
     if (!verification$) {
-      LearningSection.hasActiveInAppSession = true;
+      enableSilentSessionRecovery();
       return;
     }
 
     this.verifySubscription?.unsubscribe();
-    this.verifySubscription = verification$.subscribe({
+    this.verifySubscription = verification$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        LearningSection.hasActiveInAppSession = true;
+        enableSilentSessionRecovery();
       },
       error: () => {
-        if (LearningSection.hasActiveInAppSession) {
+        if (hasActiveInAppSession()) {
           this.silentlyRecreateSession(savedState);
         } else {
           this.goBackToMenu();
@@ -228,26 +256,29 @@ export class LearningSection implements OnInit, OnDestroy {
 
   private silentlyRecreateSession(savedState: FlashcardState): void {
     this.sessionSubscription?.unsubscribe();
-    this.sessionSubscription = this.evalService.getLlmSession(this.llmSessionRequest()).subscribe({
-      next: (newSessionId) => {
-        if (!newSessionId || newSessionId.trim() === '') {
+    this.sessionSubscription = this.evalService
+      .getLlmSession(this.llmSessionRequest())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (newSessionId) => {
+          if (!newSessionId || newSessionId.trim() === '') {
+            this.goBackToMenu();
+            return;
+          }
+          enableSilentSessionRecovery();
+          const currentState =
+            this.sessionStorageService.getItem<FlashcardState>(FLASHCARD_STATE_STORAGE_KEY) ??
+            savedState;
+          this.sessionStorageService.setItem<FlashcardState>(FLASHCARD_STATE_STORAGE_KEY, {
+            ...currentState,
+            sessionId: newSessionId,
+          });
+          this.sessionId.set(newSessionId);
+        },
+        error: () => {
           this.goBackToMenu();
-          return;
-        }
-        LearningSection.hasActiveInAppSession = true;
-        const currentState =
-          this.sessionStorageService.getItem<FlashcardState>(FLASHCARD_STATE_STORAGE_KEY) ??
-          savedState;
-        this.sessionStorageService.setItem<FlashcardState>(FLASHCARD_STATE_STORAGE_KEY, {
-          ...currentState,
-          sessionId: newSessionId,
-        });
-        this.sessionId.set(newSessionId);
-      },
-      error: () => {
-        this.goBackToMenu();
-      },
-    });
+        },
+      });
   }
 
   private cancelSessionRequest(): void {

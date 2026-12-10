@@ -1,7 +1,7 @@
 <section class="blackjack-table" aria-label="Gra Blackjack">
   <header class="table-header">
     <div>
-      <p class="table-label">Classic Blackjack</p>
+      <p class="table-label">Blackjack</p>
       <h2>Twój stół</h2>
     </div>
     <div class="balance">
@@ -36,7 +36,11 @@
       @if (status === 'finished') {
         <div class="round-result">
           <strong>{{ outcomeLabel() }}</strong>
-          <span>Wypłata: {{ payout }}</span>
+          @if (payout > 0) {
+            <span>Wygrana: +{{ payout }} żetonów</span>
+          } @else {
+            <span>Przegrana: -{{ betAmount }} żetonów</span>
+          }
         </div>
       } @else if (status === 'in_progress') {
         <span class="round-status">Runda trwa</span>
@@ -123,6 +127,7 @@
   </footer>
 
   @if (exitPromptOpen()) {
+    <div class="exit-dialog-screen-lock" aria-hidden="true"></div>
     <div class="exit-dialog-backdrop" role="presentation">
       <div
         class="exit-dialog"

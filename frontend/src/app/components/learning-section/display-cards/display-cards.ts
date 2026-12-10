@@ -1,15 +1,16 @@
 import {
   Component,
+  DestroyRef,
   HostListener,
-  OnDestroy,
   OnInit,
   inject,
   signal,
   output,
   input,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subscription } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { Flashcard, FlashcardsService } from '../../../services/flashcards.service';
 import { LlmEvalService, EvaluationResult } from '../../../services/llm-eval.service';
 import { SessionStorageService } from '../../../services/session-storage.service';
@@ -40,14 +41,15 @@ export interface FlashcardState {
 @Component({
   imports: [],
   selector: 'display-cards',
-  styleUrl: './display-cards.css',
+  styleUrls: ['./display-cards.css', './display-cards-eval.css'],
   templateUrl: './display-cards.html',
 })
-export class DisplayCards implements OnInit, OnDestroy {
+export class DisplayCards implements OnInit {
   private readonly flashcardsService = inject(FlashcardsService);
   private readonly evalService = inject(LlmEvalService);
   private readonly storageService = inject(SessionStorageService);
   private readonly users = inject(CurrentUserService);
+  private readonly destroyRef = inject(DestroyRef);
 
   private evalSubscription: Subscription | null = null;
   private cardSubscription: Subscription | null = null;
@@ -78,6 +80,20 @@ export class DisplayCards implements OnInit, OnDestroy {
   readonly coinParticles = signal<number[]>([]);
   readonly showBrowserEvent = output<void>();
 
+  readonly attemptOnCheating = signal<boolean>(false);
+  readonly cheatingShake = signal<boolean>(false);
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      const wasEvaluating = this.evaluating();
+      this.cancelPendingRequests();
+      if (wasEvaluating && this.storageService.getItem(FLASHCARD_STATE_STORAGE_KEY)) {
+        this.isFlipped.set(false);
+        this.saveState({ isFlipped: false, answerAnalysis: null });
+      }
+    });
+  }
+
   ngOnInit() {
     const activeSessionId = this.sessionId();
     if (!activeSessionId) {
@@ -96,15 +112,6 @@ export class DisplayCards implements OnInit, OnDestroy {
 
     this.saveState();
     this.loadFlashcard();
-  }
-
-  ngOnDestroy() {
-    const wasEvaluating = this.evaluating();
-    this.cancelPendingRequests();
-    if (wasEvaluating && this.storageService.getItem(FLASHCARD_STATE_STORAGE_KEY)) {
-      this.isFlipped.set(false);
-      this.saveState({ isFlipped: false, answerAnalysis: null });
-    }
   }
 
   @HostListener('window:beforeunload')
@@ -171,17 +178,21 @@ export class DisplayCards implements OnInit, OnDestroy {
     this.evalError.set(null);
     this.errorMessage.set('');
 
-    this.cardSubscription = this.flashcardsService.getConcreteFlashcard(cardId).subscribe({
-      next: (flashcard) => {
-        this.currentCard.set(flashcard);
-        this.loading.set(false);
-        this.saveState();
-      },
-      error: () => {
-        this.loading.set(false);
-        this.loadError.set(true);
-      },
-    });
+    this.cardSubscription = this.flashcardsService
+      .getConcreteFlashcard(cardId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: (flashcard) => {
+          this.currentCard.set(flashcard);
+          this.saveState();
+        },
+        error: () => {
+          this.loadError.set(true);
+        },
+      });
   }
 
   retryLoadFlashcard() {
@@ -200,25 +211,34 @@ export class DisplayCards implements OnInit, OnDestroy {
     this.answerAnalysis.set(null);
     this.evalError.set(null);
     this.errorMessage.set('');
+    this.attemptOnCheating.set(false);
 
-    this.cardSubscription = this.flashcardsService.getRandomFlashcard(this.usedIds()).subscribe({
-      next: (flashcard) => {
-        this.currentCard.set(flashcard);
-        this.answer.set('');
-        this.isFlipped.set(false);
-        this.flipDirection.set('forward');
-        this.loading.set(false);
-        this.saveState();
-      },
-      error: () => {
-        this.loading.set(false);
-        this.loadError.set(true);
-      },
-    });
+    this.cardSubscription = this.flashcardsService
+      .getRandomFlashcard(this.usedIds())
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: (flashcard) => {
+          this.currentCard.set(flashcard);
+          this.answer.set('');
+          this.attemptOnCheating.set(false);
+          this.cheatingShake.set(false);
+          this.isFlipped.set(false);
+          this.flipDirection.set('forward');
+          this.saveState();
+        },
+        error: () => {
+          this.loadError.set(true);
+        },
+      });
   }
 
   updateAnswer(value: string) {
     this.answer.set(value.slice(0, this.maxAnswerLength));
+    this.attemptOnCheating.set(false);
+    this.cheatingShake.set(false);
     this.saveState();
   }
 
@@ -236,6 +256,7 @@ export class DisplayCards implements OnInit, OnDestroy {
   }
 
   previousFlashcard() {
+    this.attemptOnCheating.set(false);
     const currentUsedIds = this.usedIds();
     if (!currentUsedIds.length || this.loading()) return;
 
@@ -261,15 +282,33 @@ export class DisplayCards implements OnInit, OnDestroy {
       this.isFlipped.set(false);
     }
 
-    this.cardSubscription = this.flashcardsService.getConcreteFlashcard(targetId).subscribe({
-      next: (flashcard) => {
-        this.usedIds.set(updatedUsedIds);
-        this.currentCard.set(flashcard);
-        this.answer.set('');
-        this.answerAnalysis.set(null);
+    this.cardSubscription = this.flashcardsService
+      .getConcreteFlashcard(targetId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (flashcard) => {
+          this.usedIds.set(updatedUsedIds);
+          this.currentCard.set(flashcard);
+          this.answer.set('');
+          this.attemptOnCheating.set(false);
+          this.cheatingShake.set(false);
+          this.answerAnalysis.set(null);
 
-        if (wasFlipped) {
-          this.loading.set(false);
+          if (wasFlipped) {
+            this.loading.set(false);
+            this.saveState({
+              currentCardId: flashcard.id,
+              answer: '',
+              usedIds: updatedUsedIds,
+              isFlipped: false,
+              answerAnalysis: null,
+            });
+            return;
+          }
+
+          this.noTransition.set(true);
+          this.flipDirection.set('reverse');
+          this.isFlipped.set(true);
           this.saveState({
             currentCardId: flashcard.id,
             answer: '',
@@ -277,35 +316,22 @@ export class DisplayCards implements OnInit, OnDestroy {
             isFlipped: false,
             answerAnalysis: null,
           });
-          return;
-        }
 
-        this.noTransition.set(true);
-        this.flipDirection.set('reverse');
-        this.isFlipped.set(true);
-        this.saveState({
-          currentCardId: flashcard.id,
-          answer: '',
-          usedIds: updatedUsedIds,
-          isFlipped: false,
-          answerAnalysis: null,
-        });
-
-        requestAnimationFrame(() => {
           requestAnimationFrame(() => {
-            this.noTransition.set(false);
-            this.isFlipped.set(false);
-            this.flipDirection.set('forward');
-            this.loading.set(false);
-            this.saveState();
+            requestAnimationFrame(() => {
+              this.noTransition.set(false);
+              this.isFlipped.set(false);
+              this.flipDirection.set('forward');
+              this.loading.set(false);
+              this.saveState();
+            });
           });
-        });
-      },
-      error: () => {
-        this.loadError.set(true);
-        this.loading.set(false);
-      },
-    });
+        },
+        error: () => {
+          this.loadError.set(true);
+          this.loading.set(false);
+        },
+      });
   }
 
   submitAnswer() {
@@ -328,27 +354,18 @@ export class DisplayCards implements OnInit, OnDestroy {
     this.flipDirection.set('forward');
     this.isFlipped.set(true);
 
-    // FRAGMENT NA POTRZEBY TESTÓW BEZ FAKTYCZNEJ EWALUACJI
-    // trzeba odkomentować poniższy kod, a dokładnie całe wywołanie this.evalSubscription)
-    //
-    // const answerAnalysis = {
-    //   userAnswer: this.answer(),
-    //   expectedAnswer: "Oczekiwana odpowiedź",
-    //   score: 67,
-    //   verdict: "częściowo poprawna",
-    //   creditsReceived: 6,
-    //   explanation: "Uzasadnienie oceny odpowiedzi opracowane przez model AI"
-    // }
-    // this.answerAnalysis.set(answerAnalysis)
-    // this.usedIds.update((ids) => [...ids, this.currentCard()!.id]);
-    // this.evaluating.set(false);
-    // this.loading.set(false);
-
     this.evalSubscription = this.evalService
       .getAnswerEvaluation(this.sessionId()!, {
         question_id: card.id,
         user_answer: this.answer(),
       })
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.evaluating.set(false);
+          this.loading.set(false);
+        }),
+      )
       .subscribe({
         next: (evaluation: EvaluationResult) => {
           const analysis: AnswerAnalysis = {
@@ -365,10 +382,11 @@ export class DisplayCards implements OnInit, OnDestroy {
             explanation: evaluation.explanation,
           };
           this.answerAnalysis.set(analysis);
-          this.users.refreshCredits();
+          this.users
+            .getMe()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({ error: () => undefined });
           this.usedIds.update((ids) => (ids.includes(card.id) ? ids : [...ids, card.id]));
-          this.evaluating.set(false);
-          this.loading.set(false);
           this.saveState();
         },
         error: (err: HttpErrorResponse) => {
@@ -376,7 +394,7 @@ export class DisplayCards implements OnInit, OnDestroy {
           const statusCode = err.status ?? err.error?.status;
           switch (statusCode) {
             case 401:
-              message = 'Błąd autoryzacji użytkownika';
+              message = 'Użytkownik niezalogowany';
               break;
             case 403:
               message = 'Wymagana weryfikacja adresu email';
@@ -397,8 +415,6 @@ export class DisplayCards implements OnInit, OnDestroy {
               break;
           }
           this.evalError.set(message);
-          this.evaluating.set(false);
-          this.loading.set(false);
           this.isFlipped.set(false);
           this.saveState({ isFlipped: false, answerAnalysis: null });
         },
@@ -487,5 +503,19 @@ export class DisplayCards implements OnInit, OnDestroy {
     };
 
     this.storageService.setItem<FlashcardState>(FLASHCARD_STATE_STORAGE_KEY, state);
+  }
+
+  onPasteAttempt(event: DragEvent | ClipboardEvent) {
+    event.preventDefault();
+    this.answer.set('');
+    this.attemptOnCheating.set(true);
+    this.saveState();
+
+    if (this.cheatingShake()) {
+      this.cheatingShake.set(false);
+      requestAnimationFrame(() => this.cheatingShake.set(true));
+    } else {
+      this.cheatingShake.set(true);
+    }
   }
 }

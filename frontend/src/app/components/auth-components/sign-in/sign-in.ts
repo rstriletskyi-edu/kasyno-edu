@@ -30,7 +30,8 @@ export class SignIn {
 
     try {
       const user = await this.auth.signIn(this.email, this.password);
-      await this.router.navigate([user.emailVerified ? '/dashboard' : '/auth/account-activation']);
+      await this.syncCurrentUser(user.emailVerified);
+      await this.router.navigate([user.emailVerified ? '/home' : '/auth/account-activation']);
     } catch (error) {
       this.errorMessage.set(firebaseErrorMessage(error));
     } finally {
@@ -45,7 +46,8 @@ export class SignIn {
     try {
       const user = await this.auth.signInWithGoogle();
       await this.registerProfile();
-      await this.router.navigate([user.emailVerified ? '/dashboard' : '/auth/account-activation']);
+      await this.syncCurrentUser(user.emailVerified);
+      await this.router.navigate([user.emailVerified ? '/home' : '/auth/account-activation']);
     } catch (error) {
       this.errorMessage.set(firebaseErrorMessage(error));
     } finally {
@@ -60,7 +62,8 @@ export class SignIn {
     try {
       const user = await this.auth.signInWithFacebook();
       await this.registerProfile();
-      await this.router.navigate([user.emailVerified ? '/dashboard' : '/auth/account-activation']);
+      await this.syncCurrentUser(user.emailVerified);
+      await this.router.navigate([user.emailVerified ? '/home' : '/auth/account-activation']);
     } catch (error) {
       this.errorMessage.set(firebaseErrorMessage(error));
     } finally {
@@ -68,7 +71,19 @@ export class SignIn {
     }
   }
 
-  /** Idempotent: social sign-in has no separate sign-up step, so ensure the backend profile exists. */
+  private async syncCurrentUser(emailVerified: boolean): Promise<void> {
+    if (!emailVerified) {
+      this.users.clearMe();
+      return;
+    }
+
+    try {
+      await firstValueFrom(this.users.getMe());
+    } catch {
+      this.users.clearMe();
+    }
+  }
+
   private async registerProfile(): Promise<void> {
     try {
       await firstValueFrom(this.users.register());

@@ -1,5 +1,4 @@
 import { Routes } from '@angular/router';
-import { Homepage } from './components/homepage/homepage';
 import { authGuard } from './guards/auth.guard';
 import { blackjackLeaveGuard } from './guards/blackjack-leave.guard';
 
@@ -10,7 +9,7 @@ export const routes: Routes = [
   {
     path: 'home',
     title: baseTitle,
-    component: Homepage,
+    loadComponent: () => import('./components/homepage/homepage').then((c) => c.Homepage),
     pathMatch: 'full',
     canDeactivate: [blackjackLeaveGuard],
   },

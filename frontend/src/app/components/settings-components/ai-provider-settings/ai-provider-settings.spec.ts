@@ -1,29 +1,42 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AiProviderSettings, LLM_PROVIDER_STORAGE_KEY } from './ai-provider-settings';
 import { FLASHCARD_STATE_STORAGE_KEY } from '../../learning-section/display-cards/display-cards';
-import { FirebaseAuthService } from '../../../services/firebase-auth.service';
+import { CurrentUser, CurrentUserService } from '../../../services/current-user.service';
+
+const MOCK_VERIFIED_USER: CurrentUser = {
+  uid: 'user-1',
+  email: 'user@example.com',
+  email_verified: true,
+  display_name: 'User',
+  profile: { created_at: '2026-01-01T00:00:00Z', credits: 100 },
+};
 
 describe('AiProviderSettings', () => {
   let component: AiProviderSettings;
   let fixture: ComponentFixture<AiProviderSettings>;
-  let authServiceMock: {
-    isConfigured: boolean;
-    getCurrentUser: ReturnType<typeof vi.fn>;
+  let currentUser: ReturnType<typeof signal<CurrentUser | null>>;
+  let usersServiceMock: {
+    user: ReturnType<typeof signal<CurrentUser | null>>;
+    getMe: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
     localStorage.clear();
     sessionStorage.clear();
 
-    authServiceMock = {
-      isConfigured: true,
-      getCurrentUser: vi.fn().mockResolvedValue({ uid: 'user-1', emailVerified: true }),
+    currentUser = signal<CurrentUser | null>(MOCK_VERIFIED_USER);
+    usersServiceMock = {
+      user: currentUser,
+      getMe: vi.fn().mockReturnValue(of(MOCK_VERIFIED_USER)),
     };
 
     await TestBed.configureTestingModule({
       imports: [AiProviderSettings],
-      providers: [{ provide: FirebaseAuthService, useValue: authServiceMock }],
+      providers: [{ provide: CurrentUserService, useValue: usersServiceMock }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AiProviderSettings);
@@ -42,8 +55,45 @@ describe('AiProviderSettings', () => {
     expect(fixture.nativeElement.querySelector('.edit-button')).toBeTruthy();
   });
 
-  it('should show session-error-banner and prevent editing when user is not logged in', async () => {
-    authServiceMock.getCurrentUser.mockResolvedValue(null);
+  it('should show login error banner and prevent editing when user is not logged in (401)', async () => {
+    currentUser.set(null);
+    usersServiceMock.getMe.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 401 })),
+    );
+
+    const editBtn = fixture.nativeElement.querySelector('.edit-button') as HTMLButtonElement;
+    editBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const banner = fixture.nativeElement.querySelector('.session-error-banner') as HTMLElement;
+    expect(banner).toBeTruthy();
+    expect(banner.textContent).toContain('Ta akcja wymaga logowania');
+    expect(fixture.nativeElement.querySelector('form.provider-form')).toBeNull();
+  });
+
+  it('should show verification error banner when email is not verified (403)', async () => {
+    currentUser.set(null);
+    usersServiceMock.getMe.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 403 })),
+    );
+
+    const editBtn = fixture.nativeElement.querySelector('.edit-button') as HTMLButtonElement;
+    editBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const banner = fixture.nativeElement.querySelector('.session-error-banner') as HTMLElement;
+    expect(banner).toBeTruthy();
+    expect(banner.textContent).toContain('Wymagane potwierdzenie adresu email');
+    expect(fixture.nativeElement.querySelector('form.provider-form')).toBeNull();
+  });
+
+  it('should show generic auth error banner on unexpected error', async () => {
+    currentUser.set(null);
+    usersServiceMock.getMe.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
 
     const editBtn = fixture.nativeElement.querySelector('.edit-button') as HTMLButtonElement;
     editBtn.click();
@@ -56,7 +106,7 @@ describe('AiProviderSettings', () => {
     expect(fixture.nativeElement.querySelector('form.provider-form')).toBeNull();
   });
 
-  it('should preserve active learning session when clicking Save without changing settings, and clear session only when settings actually change', async () => {
+  it('should preserve active learning session when clicking Save without changing settings, and clear session only when settings actually change', () => {
     localStorage.setItem(
       LLM_PROVIDER_STORAGE_KEY,
       JSON.stringify({
@@ -73,16 +123,16 @@ describe('AiProviderSettings', () => {
 
     const savedFixture = TestBed.createComponent(AiProviderSettings);
     const savedComp = savedFixture.componentInstance as unknown as {
-      startEditing: () => Promise<void>;
+      startEditing: () => void;
       saveSettings: () => void;
       llmProviderForm: AiProviderSettings['llmProviderForm'];
     };
 
-    await savedComp.startEditing();
+    savedComp.startEditing();
     savedComp.saveSettings();
     expect(sessionStorage.getItem(FLASHCARD_STATE_STORAGE_KEY)).not.toBeNull();
 
-    await savedComp.startEditing();
+    savedComp.startEditing();
     savedComp.llmProviderForm.controls.model.setValue('llama3:8b');
     savedComp.saveSettings();
     expect(sessionStorage.getItem(FLASHCARD_STATE_STORAGE_KEY)).toBeNull();
