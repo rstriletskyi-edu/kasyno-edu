@@ -164,6 +164,12 @@
         }
     </section>
 
+    <transactions-history
+      [user]="user()"
+      [profileLoading]="profileLoading()"
+      [profileError]="profileError()"
+    />
+
     <user-stats
       [user]="user()"
       [profileLoading]="profileLoading()"
@@ -171,12 +177,6 @@
       (statsLoaded)="onStatsLoaded($event)"
       (statsLoadingChange)="onStatsLoadingChange($event)"
       (statsErrorChange)="onStatsErrorChange($event)"
-    />
-
-    <transactions-history
-      [user]="user()"
-      [profileLoading]="profileLoading()"
-      [profileError]="profileError()"
     />
   </div>
 </div>

@@ -29,7 +29,7 @@
 .dashboard-grid {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
   grid-template-rows: auto 1fr;
   gap: 1.25rem;
   align-items: stretch;
