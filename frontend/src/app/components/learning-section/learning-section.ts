@@ -26,13 +26,19 @@ import { Subscription, finalize } from 'rxjs';
 import { LocalStorageService } from '../../services/local-storage.service';
 import { SessionStorageService } from '../../services/session-storage.service';
 import {
+  LEARNING_VIEW_STORAGE_KEY,
+  RESET_LEARNING_SESSION_EVENT,
+  clearInAppSessionFlag,
+  enableSilentSessionRecovery,
+  hasActiveInAppSession,
+} from '../../services/app-storage-keys';
+import {
   LLM_PROVIDER_STORAGE_KEY,
   LlmProviderSettings,
 } from '../settings-components/ai-provider-settings/ai-provider-settings';
 
 export type LearningView = 'menu' | 'display-cards' | 'leaderboard' | 'flashcard-browser';
-export const RESET_LEARNING_SESSION_EVENT = 'reset-learning-session';
-export const LEARNING_VIEW_STORAGE_KEY = 'learning_section_view';
+export { LEARNING_VIEW_STORAGE_KEY, RESET_LEARNING_SESSION_EVENT };
 
 @Component({
   imports: [DisplayCards, Leaderboard_Questions, FlashcardBrowser],
@@ -41,8 +47,6 @@ export const LEARNING_VIEW_STORAGE_KEY = 'learning_section_view';
   templateUrl: './learning-section.html',
 })
 export class LearningSection implements OnInit {
-  private static hasActiveInAppSession = false;
-
   protected evalService = inject(LlmEvalService);
   protected storageService = inject(LocalStorageService);
   protected sessionStorageService = inject(SessionStorageService);
@@ -72,11 +76,11 @@ export class LearningSection implements OnInit {
   }
 
   static clearInAppSessionFlag(): void {
-    LearningSection.hasActiveInAppSession = false;
+    clearInAppSessionFlag();
   }
 
   static enableSilentSessionRecovery(): void {
-    LearningSection.hasActiveInAppSession = true;
+    enableSilentSessionRecovery();
   }
 
   ngOnInit() {
@@ -149,7 +153,7 @@ export class LearningSection implements OnInit {
           }
           this.storageService.removeItem(LEARNING_VIEW_STORAGE_KEY);
           this.sessionStorageService.removeItem(FLASHCARD_STATE_STORAGE_KEY);
-          LearningSection.hasActiveInAppSession = true;
+          enableSilentSessionRecovery();
           this.sessionId.set(sessionId);
           this.activeView.set('display-cards');
           this.pushSessionHistoryState();
@@ -213,7 +217,7 @@ export class LearningSection implements OnInit {
 
   goBackToMenu(fromPopState = false) {
     this.cancelSessionRequest();
-    LearningSection.hasActiveInAppSession = false;
+    clearInAppSessionFlag();
     this.storageService.removeItem(LEARNING_VIEW_STORAGE_KEY);
     this.storageService.removeItem(FLASHCARD_BROWSER_PAGE_STORAGE_KEY);
     this.storageService.removeItem(LEADERBOARD_STATE_STORAGE_KEY);
@@ -231,17 +235,17 @@ export class LearningSection implements OnInit {
   private verifyOrRecoverSession(savedState: FlashcardState): void {
     const verification$ = this.evalService.verifyLlmSession?.(savedState.sessionId);
     if (!verification$) {
-      LearningSection.hasActiveInAppSession = true;
+      enableSilentSessionRecovery();
       return;
     }
 
     this.verifySubscription?.unsubscribe();
     this.verifySubscription = verification$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        LearningSection.hasActiveInAppSession = true;
+        enableSilentSessionRecovery();
       },
       error: () => {
-        if (LearningSection.hasActiveInAppSession) {
+        if (hasActiveInAppSession()) {
           this.silentlyRecreateSession(savedState);
         } else {
           this.goBackToMenu();
@@ -261,7 +265,7 @@ export class LearningSection implements OnInit {
             this.goBackToMenu();
             return;
           }
-          LearningSection.hasActiveInAppSession = true;
+          enableSilentSessionRecovery();
           const currentState =
             this.sessionStorageService.getItem<FlashcardState>(FLASHCARD_STATE_STORAGE_KEY) ??
             savedState;

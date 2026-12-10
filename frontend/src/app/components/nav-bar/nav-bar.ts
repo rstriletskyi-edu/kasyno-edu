@@ -15,16 +15,16 @@ import { FirebaseAuthService } from '../../services/firebase-auth.service';
 import { LocalStorageService } from '../../services/local-storage.service';
 import { SessionStorageService } from '../../services/session-storage.service';
 import { BlackjackExitService } from '../../services/blackjack-exit.service';
-import { GAME_SECTION_STATE_STORAGE_KEY } from '../game-section/game-section';
-import { BLACKJACK_ACTIVE_GAME_STORAGE_KEY } from '../game-section/games/blackjack-components/blackjack/blackjack';
-import { FLASHCARD_STATE_STORAGE_KEY } from '../learning-section/display-cards/display-cards';
-import { FLASHCARD_BROWSER_PAGE_STORAGE_KEY } from '../learning-section/flashcard-browser/flashcard-browser';
-import { LEADERBOARD_STATE_STORAGE_KEY } from '../learning-section/leaderboard/leaderboard-controls.service';
 import {
+  BLACKJACK_ACTIVE_GAME_STORAGE_KEY,
+  FLASHCARD_BROWSER_PAGE_STORAGE_KEY,
+  FLASHCARD_STATE_STORAGE_KEY,
+  GAME_SECTION_STATE_STORAGE_KEY,
+  LEADERBOARD_STATE_STORAGE_KEY,
   LEARNING_VIEW_STORAGE_KEY,
-  LearningSection,
   RESET_LEARNING_SESSION_EVENT,
-} from '../learning-section/learning-section';
+  clearInAppSessionFlag,
+} from '../../services/app-storage-keys';
 
 @Component({
   imports: [RouterLink],
@@ -95,7 +95,7 @@ export class NavBar implements OnInit {
   }
 
   private clearPersistedViews(): void {
-    LearningSection.clearInAppSessionFlag();
+    clearInAppSessionFlag();
     this.sessionStorageService.removeItem(FLASHCARD_STATE_STORAGE_KEY);
     this.localStorageService.removeItem(LEARNING_VIEW_STORAGE_KEY);
     this.localStorageService.removeItem(FLASHCARD_BROWSER_PAGE_STORAGE_KEY);

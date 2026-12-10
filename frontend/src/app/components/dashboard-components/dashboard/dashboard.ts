@@ -9,7 +9,7 @@ import { environment } from '../../../../environments/environment';
 import { CurrentUser, CurrentUserService } from '../../../services/current-user.service';
 import { FirebaseAuthService } from '../../../services/firebase-auth.service';
 import { UserStatsResponse } from '../../../services/user-stats.service';
-import { LearningSection } from '../../learning-section/learning-section';
+import { enableSilentSessionRecovery } from '../../../services/app-storage-keys';
 import { getDashboardApiErrorMessage } from '../dashboard-errors';
 import { TransactionsHistory } from '../transactions-history/transactions-history';
 import { UserStats } from '../user-stats/user-stats';
@@ -58,7 +58,7 @@ export class Dashboard implements OnInit {
   }
 
   returnToFlashcards(): void {
-    LearningSection.enableSilentSessionRecovery();
+    enableSilentSessionRecovery();
     void this.router.navigate(['/home']);
   }
 

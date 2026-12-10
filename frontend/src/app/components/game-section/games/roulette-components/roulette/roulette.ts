@@ -143,7 +143,7 @@ function createWheelPockets(): WheelPocket[] {
 @Component({
   imports: [FormsModule],
   selector: 'roulette',
-  styleUrl: './roulette.css',
+  styleUrls: ['./roulette.css', './roulette-bet-panel.css'],
   templateUrl: './roulette.html',
 })
 export class Roulette implements OnInit {

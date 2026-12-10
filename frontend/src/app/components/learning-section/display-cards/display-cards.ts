@@ -41,7 +41,7 @@ export interface FlashcardState {
 @Component({
   imports: [],
   selector: 'display-cards',
-  styleUrl: './display-cards.css',
+  styleUrls: ['./display-cards.css', './display-cards-eval.css'],
   templateUrl: './display-cards.html',
 })
 export class DisplayCards implements OnInit {

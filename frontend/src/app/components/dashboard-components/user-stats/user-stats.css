@@ -12,8 +12,6 @@
 
 .stats-sections,
 .stats-section,
-.stats-cluster,
-.metric-tile,
 .single-game-card,
 .single-game-metrics {
   display: flex;
@@ -44,61 +42,8 @@
   flex: 1;
 }
 
-.cluster-title {
-  font-size: 0.72rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #94a3b8;
-}
-
-.cluster-grid {
-  display: grid;
-  gap: 0.5rem;
-}
-
 .cluster-grid--three {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.cluster-grid--four {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.metric-tile {
-  --t-c: #fff;
-  --t-bg: rgba(30, 41, 59, 0.55);
-  --t-bd: rgba(148, 163, 184, 0.14);
-  justify-content: space-between;
-  gap: 0.2rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: 9px;
-  background: var(--t-bg);
-  border: 1px solid var(--t-bd);
-}
-
-.metric-label {
-  font-size: 0.74rem;
-  font-weight: 500;
-  color: #cbd5e1;
-}
-
-.metric-value {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--t-c);
-}
-
-.metric-tile--success {
-  --t-c: #6ee7b7;
-  --t-bg: rgba(16, 185, 129, 0.12);
-  --t-bd: rgba(16, 185, 129, 0.32);
-}
-
-.metric-tile--danger {
-  --t-c: #fca5a5;
-  --t-bg: rgba(239, 68, 68, 0.12);
-  --t-bd: rgba(239, 68, 68, 0.34);
 }
 
 .dropdown-wrapper {
@@ -284,8 +229,7 @@
 }
 
 @media (max-width: 680px) {
-  .cluster-grid--three,
-  .cluster-grid--four {
+  .cluster-grid--three {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -295,8 +239,7 @@
 }
 
 @media (max-width: 460px) {
-  .cluster-grid--three,
-  .cluster-grid--four {
+  .cluster-grid--three {
     grid-template-columns: 1fr;
   }
 }
