@@ -243,7 +243,7 @@ describe('Dashboard', () => {
     expect(getIdToken).not.toHaveBeenCalled();
   });
 
-  it('navigates to /home and preserves saved flashcard state when clicking Powrót do fiszek', () => {
+  it('navigates to /home and preserves saved flashcard state when clicking Powrót do menu', () => {
     const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     sessionStorage.setItem(
       FLASHCARD_STATE_STORAGE_KEY,
