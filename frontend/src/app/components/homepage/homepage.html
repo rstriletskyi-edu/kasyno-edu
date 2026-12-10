@@ -1,4 +1,4 @@
-<div class="split-view">
+<div class="split-view" [class.leaderboard-active]="isLeaderboardOpen()">
   <learning-section
     (openLeaderboards)="openBothLeaderboards()"
     (returnToHome)="returnBothToMenu()"
@@ -8,3 +8,57 @@
 
   <game-section (returnToHome)="returnBothToMenu()" />
 </div>
+
+@if (isLeaderboardOpen()) {
+  <div class="leaderboard-shared-bar">
+    <div class="bar-left">
+      <button class="return-button" type="button" (click)="returnBothToMenu()">
+        Powrót do menu
+      </button>
+
+      @if (leaderboardControls.updatedAt(); as updatedAt) {
+        <span class="leaderboard-updated">
+          Ostatnia aktualizacja: {{ updatedAt | date: 'dd.MM.yyyy HH:mm' }}
+        </span>
+      }
+    </div>
+
+    <div class="pagination-buttons">
+      <button
+        type="button"
+        (click)="leaderboardControls.previousPage()"
+        [disabled]="leaderboardControls.currentPage() <= 1 || leaderboardControls.loading()"
+      >
+        Poprzednia
+      </button>
+
+      <span>
+        Strona {{ leaderboardControls.currentPage() }} z {{ leaderboardControls.totalPages() }}
+      </span>
+
+      <button
+        type="button"
+        (click)="leaderboardControls.nextPage()"
+        [disabled]="
+          leaderboardControls.currentPage() >= leaderboardControls.totalPages() ||
+          leaderboardControls.loading()
+        "
+      >
+        Następna
+      </button>
+    </div>
+
+    <div class="leaderboard-controls">
+      <label for="sharedLeaderboardPageSize">Wyników na stronie:</label>
+      <select
+        id="sharedLeaderboardPageSize"
+        [value]="leaderboardControls.pageSize()"
+        (change)="leaderboardControls.changePageSize(+$any($event.target).value)"
+      >
+        <option [value]="20">20</option>
+        <option [value]="50">50</option>
+        <option [value]="100">100</option>
+      </select>
+    </div>
+  </div>
+}

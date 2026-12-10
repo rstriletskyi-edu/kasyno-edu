@@ -11,8 +11,7 @@ import { GAME_SECTION_STATE_STORAGE_KEY } from '../game-section/game-section';
 import { BLACKJACK_ACTIVE_GAME_STORAGE_KEY } from '../game-section/games/blackjack-components/blackjack/blackjack';
 import { FLASHCARD_STATE_STORAGE_KEY } from '../learning-section/display-cards/display-cards';
 import { FLASHCARD_BROWSER_PAGE_STORAGE_KEY } from '../learning-section/flashcard-browser/flashcard-browser';
-import { LEADERBOARD_COINS_STATE_KEY } from '../learning-section/leaderboard/leaderboard_coins/leaderboard_coins';
-import { LEADERBOARD_QUESTIONS_STATE_KEY } from '../learning-section/leaderboard/leaderboard_questions/leaderboard_questions';
+import { LEADERBOARD_STATE_STORAGE_KEY } from '../learning-section/leaderboard/leaderboard-controls.service';
 import {
   LEARNING_VIEW_STORAGE_KEY,
   LearningSection,
@@ -94,8 +93,7 @@ export class NavBar implements OnInit {
     this.localStorageService.removeItem(FLASHCARD_BROWSER_PAGE_STORAGE_KEY);
     this.localStorageService.removeItem(GAME_SECTION_STATE_STORAGE_KEY);
     this.localStorageService.removeItem(BLACKJACK_ACTIVE_GAME_STORAGE_KEY);
-    this.localStorageService.removeItem(LEADERBOARD_COINS_STATE_KEY);
-    this.localStorageService.removeItem(LEADERBOARD_QUESTIONS_STATE_KEY);
+    this.localStorageService.removeItem(LEADERBOARD_STATE_STORAGE_KEY);
   }
 
   navigateWithExit(event: Event, path: string): void {

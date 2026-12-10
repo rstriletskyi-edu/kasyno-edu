@@ -15,10 +15,8 @@ import { LocalStorageService } from '../../services/local-storage.service';
 import { GameType as StatsGameKey } from '../../services/user-stats.service';
 import { GameType, GameWindow } from './game-window/game-window';
 import { BLACKJACK_ACTIVE_GAME_STORAGE_KEY } from './games/blackjack-components/blackjack/blackjack';
-import {
-  LEADERBOARD_COINS_STATE_KEY,
-  Leaderboard_Coins,
-} from '../learning-section/leaderboard/leaderboard_coins/leaderboard_coins';
+import { LEADERBOARD_STATE_STORAGE_KEY } from '../learning-section/leaderboard/leaderboard-controls.service';
+import { Leaderboard_Coins } from '../learning-section/leaderboard/leaderboard_coins/leaderboard_coins';
 import { RESET_LEARNING_SESSION_EVENT } from '../learning-section/learning-section';
 
 export interface GameOption {
@@ -59,7 +57,7 @@ export class GameSection implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly dropdownOpen = signal(false);
-  protected readonly activeView = signal<GameSectionView>('menu');
+  readonly activeView = signal<GameSectionView>('menu');
   protected readonly selectedGame = signal<GameOption | null>(null);
   protected readonly loading = signal<boolean>(false);
   protected readonly error = signal<boolean>(false);
@@ -101,7 +99,7 @@ export class GameSection implements OnInit {
     this.errorMessage.set('');
     this.storageService.removeItem(GAME_SECTION_STATE_STORAGE_KEY);
     this.storageService.removeItem(BLACKJACK_ACTIVE_GAME_STORAGE_KEY);
-    this.storageService.removeItem(LEADERBOARD_COINS_STATE_KEY);
+    this.storageService.removeItem(LEADERBOARD_STATE_STORAGE_KEY);
   }
 
   openLeaderboard(): void {

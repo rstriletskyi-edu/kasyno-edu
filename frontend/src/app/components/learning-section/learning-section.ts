@@ -14,10 +14,8 @@ import {
   FLASHCARD_STATE_STORAGE_KEY,
   FlashcardState,
 } from './display-cards/display-cards';
-import {
-  Leaderboard_Questions,
-  LEADERBOARD_QUESTIONS_STATE_KEY,
-} from './leaderboard/leaderboard_questions/leaderboard_questions';
+import { LEADERBOARD_STATE_STORAGE_KEY } from './leaderboard/leaderboard-controls.service';
+import { Leaderboard_Questions } from './leaderboard/leaderboard_questions/leaderboard_questions';
 import {
   FlashcardBrowser,
   FLASHCARD_BROWSER_PAGE_STORAGE_KEY,
@@ -218,7 +216,7 @@ export class LearningSection implements OnInit {
     LearningSection.hasActiveInAppSession = false;
     this.storageService.removeItem(LEARNING_VIEW_STORAGE_KEY);
     this.storageService.removeItem(FLASHCARD_BROWSER_PAGE_STORAGE_KEY);
-    this.storageService.removeItem(LEADERBOARD_QUESTIONS_STATE_KEY);
+    this.storageService.removeItem(LEADERBOARD_STATE_STORAGE_KEY);
     this.sessionStorageService.removeItem(FLASHCARD_STATE_STORAGE_KEY);
     this.activeView.set('menu');
     this.sessionId.set(null);

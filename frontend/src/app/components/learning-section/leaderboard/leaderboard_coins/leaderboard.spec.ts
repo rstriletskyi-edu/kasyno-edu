@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { LeaderboardService } from '../../../../services/leaderboard.service';
+import { LeaderboardResponse, LeaderboardService } from '../../../../services/leaderboard.service';
 import { Leaderboard_Coins } from './leaderboard_coins';
 
 describe('Leaderboard_Coins', () => {
@@ -15,6 +15,7 @@ describe('Leaderboard_Coins', () => {
     leaderboardServiceMock = {
       getCreditsLeaderboard: vi.fn().mockReturnValue(
         of({
+          category: 'credits',
           entries: [],
           current_user: null,
           updated_at: '2026-01-01T00:00:00Z',
@@ -34,20 +35,39 @@ describe('Leaderboard_Coins', () => {
 
   it('should create and stop loading after receiving leaderboard data', () => {
     expect(component).toBeTruthy();
-    expect(component.loading).toBe(false);
-    expect(component.error).toBeNull();
+    expect(component.loading()).toBe(false);
+    expect(component.error()).toBeNull();
+  });
+
+  it('updates view reactively in zoneless mode when async response arrives', async () => {
+    const response$ = new Subject<LeaderboardResponse>();
+    leaderboardServiceMock.getCreditsLeaderboard.mockReturnValueOnce(response$.asObservable());
+
+    const asyncFixture = TestBed.createComponent(Leaderboard_Coins);
+    await asyncFixture.whenStable();
+    expect(asyncFixture.nativeElement.textContent).toContain('Ładowanie rankingu');
+
+    response$.next({
+      category: 'credits',
+      entries: [{ rank: 1, display_name: 'Mistrz', value: 777, is_current_user: false }],
+      current_user: null,
+      updated_at: '2026-01-01T00:00:00Z',
+    });
+    response$.complete();
+    await asyncFixture.whenStable();
+
+    expect(asyncFixture.nativeElement.textContent).toContain('Mistrz');
+    expect(asyncFixture.nativeElement.textContent).not.toContain('Ładowanie rankingu');
   });
 
   it('should set error and stop loading via finalize when request fails', () => {
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     leaderboardServiceMock.getCreditsLeaderboard.mockReturnValue(
       throwError(() => new Error('Network error')),
     );
 
     component.retry();
 
-    expect(component.loading).toBe(false);
-    expect(component.error).toContain('Nie udało się pobrać rankingu żetonów');
-    consoleSpy.mockRestore();
+    expect(component.loading()).toBe(false);
+    expect(component.error()).toContain('Nie udało się pobrać rankingu żetonów');
   });
 });
