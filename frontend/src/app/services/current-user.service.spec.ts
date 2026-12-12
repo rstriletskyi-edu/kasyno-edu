@@ -27,6 +27,20 @@ describe('CurrentUserService.register', () => {
     expect(await result).toEqual({ uid: 'u1' });
   });
 
+  it('sends the trimmed username in the body, or an empty body without one', async () => {
+    const withName = firstValueFrom(service.register('  LuckyAce '));
+    const named = http.expectOne(url);
+    expect(named.request.body).toEqual({ username: 'LuckyAce' });
+    named.flush({ uid: 'u1' }, { status: 201, statusText: 'Created' });
+    await withName;
+
+    const withoutName = firstValueFrom(service.register());
+    const anonymous = http.expectOne(url);
+    expect(anonymous.request.body).toEqual({});
+    anonymous.flush({ uid: 'u1' }, { status: 201, statusText: 'Created' });
+    await withoutName;
+  });
+
   it('treats 409 (profile already exists) as success', async () => {
     const result = firstValueFrom(service.register());
     http.expectOne(url).flush({ detail: 'exists' }, { status: 409, statusText: 'Conflict' });

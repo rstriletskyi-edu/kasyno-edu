@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Callable
 from datetime import datetime, timezone
 from unittest.mock import Mock
@@ -362,6 +363,63 @@ def test_new_registration_appears_in_the_leaderboard_without_a_firestore_reread(
         "total_players": 3,
     }
     assert leaderboard_db.stream_calls == 1
+
+
+def test_username_chosen_at_registration_is_shown_in_both_leaderboards(
+    make_client: Callable[..., TestClient],
+    verify_token: Mock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    users_db = FakeFirestoreDB(exists=False)
+    monkeypatch.setattr("src.dependencies.get_firestore", lambda: users_db)
+    leaderboard_db = FakeLeaderboardDB({"u-1": make_user_doc(credits=900, correct=5, name="Bartek")})
+    service = LeaderboardService(db_factory=lambda: leaderboard_db, ttl_seconds=3600)
+    client = make_client(state_overrides={"leaderboard_service": service})
+
+    client.get("/api/leaderboards/credits", headers=AUTH_HEADERS)  # warm the cache
+    registered = client.post(
+        "/api/auth/register", headers=AUTH_HEADERS, json={"username": "LuckyAce"}
+    )
+    credits = client.get("/api/leaderboards/credits", headers=AUTH_HEADERS).json()
+    questions = client.get("/api/leaderboards/questions", headers=AUTH_HEADERS).json()
+
+    assert registered.status_code == 201
+    for board in (credits, questions):
+        assert board["current_user"] == {
+            "rank": 2,
+            "display_name": "LuckyAce",
+            "value": 0,
+            "total_players": 2,
+        }
+    assert leaderboard_db.stream_calls == 1
+
+
+def test_profile_written_at_registration_has_every_field_the_leaderboard_refresh_reads(
+    make_client: Callable[..., TestClient],
+    verify_token: Mock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    users_db = FakeFirestoreDB(exists=False)
+    monkeypatch.setattr("src.dependencies.get_firestore", lambda: users_db)
+    client = make_client()
+    assert (
+        client.post(
+            "/api/auth/register", headers=AUTH_HEADERS, json={"username": "LuckyAce"}
+        ).status_code
+        == 201
+    )
+    written = users_db.user_doc.create_calls[0]
+
+    # The hourly full refresh reads users/{uid} straight from Firestore: feed it the
+    # exact document registration wrote (no stats yet -> 0 correct answers).
+    service = LeaderboardService(
+        db_factory=lambda: FakeLeaderboardDB({DEFAULT_UID: written}), ttl_seconds=3600
+    )
+    for category in (LeaderboardCategory.CREDITS, LeaderboardCategory.QUESTIONS):
+        response = asyncio.run(service.get_leaderboard(category, DEFAULT_UID, limit=10))
+        assert [(e.rank, e.display_name, e.value) for e in response.entries] == [
+            (1, "LuckyAce", 0)
+        ]
 
 
 def test_app_passes_the_leaderboard_to_the_evaluation_service(client: TestClient) -> None:

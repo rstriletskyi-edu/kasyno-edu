@@ -38,6 +38,7 @@ describe('SignUp', () => {
 
     fixture = TestBed.createComponent(SignUp);
     component = fixture.componentInstance;
+    component.username = 'LuckyAce';
     component.email = 'a@b.pl';
     component.password = 'secret1';
     component.confirmPassword = 'secret1';
@@ -55,6 +56,7 @@ describe('SignUp', () => {
     await component.submit();
 
     expect(users.register).toHaveBeenCalledOnce();
+    expect(users.register).toHaveBeenCalledWith('LuckyAce');
     expect(auth.sendVerificationEmail).toHaveBeenCalledWith(firebaseUser);
     expect(auth.deleteAccount).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/auth/account-activation']);
@@ -70,6 +72,16 @@ describe('SignUp', () => {
     expect(auth.sendVerificationEmail).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
     expect(component.errorMessage()).toContain('Spróbuj ponownie');
+  });
+
+  it('requires a username of 3-20 characters before creating any account', async () => {
+    component.username = '  ab ';
+
+    await component.submit();
+
+    expect(auth.signUp).not.toHaveBeenCalled();
+    expect(users.register).not.toHaveBeenCalled();
+    expect(component.errorMessage()).toContain('Nazwa użytkownika');
   });
 
   it('does not call the backend when Firebase sign-up fails', async () => {
