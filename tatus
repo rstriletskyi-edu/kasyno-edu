@@ -1,0 +1,212 @@
+[33mcommit 0d60bacdd9882a264da87ddab1bc250c3f0d4ae2[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mDisplay-Transaction-History[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m)[m
+Author: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+Date:   Thu Dec 10 16:46:55 2026 +0100
+
+    chore(deps): bump websocket-driver (#137)
+    
+    Bumps the npm_and_yarn group with 1 update in the /frontend directory: [websocket-driver](https://github.com/faye/websocket-driver-node).
+    
+    
+    Updates `websocket-driver` from 0.7.5 to 0.8.3
+    - [Changelog](https://github.com/faye/websocket-driver-node/blob/main/CHANGELOG.md)
+    - [Commits](https://github.com/faye/websocket-driver-node/compare/0.7.5...0.8.3)
+    
+    ---
+    updated-dependencies:
+    - dependency-name: websocket-driver
+      dependency-version: 0.8.3
+      dependency-type: indirect
+      dependency-group: npm_and_yarn
+    ...
+    
+    Signed-off-by: dependabot[bot] <support@github.com>
+    Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+
+[33mcommit f59a8bc19e37f9791f68c6332e3fb85fd8c5bc1b[m
+Author: Ro1us <b2rak@onet.pl>
+Date:   Mon Dec 7 01:51:52 2026 +0100
+
+    feat: leaderboard_view (#129)
+
+[33mcommit 1fd3a6e8c0869d4a841ddb5306d215a6cb1bb370[m
+Author: kamildocshare-wq <kamildocshare@gmail.com>
+Date:   Sun Dec 6 23:52:17 2026 +0100
+
+    Split leaderboard view into two components displaying simultaneously … (#123)
+    
+    * Split leaderboard view into two components displaying simultaneously in learning-section and game-section. New Branch because fatal merging error.
+    
+    * Merge Conflict Fix
+    
+    * fix: unit tests for learning-section component
+    
+    ---------
+    
+    Co-authored-by: rstriletskyi-edu <r.striletskyi@gsuite.us.edu.pl>
+
+[33mcommit 1171f9aadebeb4be150e62086c6c79f3e86709da[m
+Author: B0T5ter <156026684+B0T5ter@users.noreply.github.com>
+Date:   Sun Dec 6 23:12:54 2026 +0100
+
+    feat: add paginated flashcard preview (#118)
+    
+    * feat: add paginated flashcard preview
+    
+    * fix:  unit tests for learning-section and flashcard-browser components
+    
+    ---------
+    
+    Co-authored-by: rstriletskyi-edu <r.striletskyi@gsuite.us.edu.pl>
+
+[33mcommit 26e7477462526a6fc71f423dcdf0589974b2057c[m
+Author: B0T5ter <156026684+B0T5ter@users.noreply.github.com>
+Date:   Sun Dec 6 23:06:03 2026 +0100
+
+    feat: add blackjack active round exit flow (#119)
+    
+    * feat: add blackjack active round exit flow
+    
+    * fix:  unit tests for nav-bar and slots components
+    
+    ---------
+    
+    Co-authored-by: rstriletskyi-edu <r.striletskyi@gsuite.us.edu.pl>
+
+[33mcommit 3fd126b0851e4a847af35b885459e05107792d45[m
+Author: kamildocshare-wq <kamildocshare@gmail.com>
+Date:   Sun Dec 6 20:44:56 2026 +0100
+
+    Basic frontend view for leaderboard including type choice, pagination and user highlight. Currently works with mock leaderboard, leaderboard.ts file to be changed to fetch data from database. (#121)
+
+[33mcommit 9af4a2302dc8633515c18509f245a2cacd0c5581[m
+Author: K3mYk <kamilos.skorupski@gmail.com>
+Date:   Sat Dec 5 20:49:05 2026 +0100
+
+    feat add transaction history endpoint (#120)
+
+[33mcommit 613333f65e5927d225b0e52420f30c9fb140588f[m
+Author: CookieTheWolf <109284713+CookieTheWolf@users.noreply.github.com>
+Date:   Fri Dec 4 18:47:18 2026 +0100
+
+    Connected roulette to backend, credits, animation, wining losing, WORKS (#117)
+    
+    Co-authored-by: rstriletskyi-edu <r.striletskyi@gsuite.us.edu.pl>
+
+[33mcommit a7c392995aea3579b4ab1d20e3a63135ac5a9c8f[m
+Author: Jakub <jakub.sosna@o2.pl>
+Date:   Fri Dec 4 02:06:46 2026 +0100
+
+    feature: user statistics and dashboard update (#116)
+    
+    * feat/add user-stats service
+    
+    * feat(dashboard): inject stats service and subscribe its method
+    
+    * chore(docs): add markdown stats-api documentation
+    
+    * hotfix(user-stats.service): fix typo in endpoint url
+    
+    * refactor(game-section): make game definitions global
+    
+    * feat(dashboard): update
+    
+     - inject and use user stats service to fetch and display user stats
+     - split dashboard into three sections: general info, stats, transactions and style them with css
+     - bind fetched stats data to each section
+     - handle errors and move shared ones to a dictionary so both fetching methods can use them
+    
+    * feat(navbar): hide credits display when in dashboard
+    
+    * chore(tests): update tests to check new changes
+    
+    * refactor(dashboard): split into components
+    
+    - create `dashboard-components` folder to hold the new components
+    - stats and transactions are now separate components
+    - move shared parts into `dashboard-shared.css` and `dashboard-errors.ts`
+    - update dependencies and imports where necessary
+    
+    * chore(formatting): format code with prettier
+
+[33mcommit 46a6e295093b21bc31865aff3b5c52920216119e[m
+Author: kamildocshare-wq <kamildocshare@gmail.com>
+Date:   Thu Dec 3 19:38:06 2026 +0100
+
+    feat: add Working Slots, spins fully animated with icons. (#115)
+
+[33mcommit 9d605a5083f45f81115a0c06fa91251c34339c55[m
+Author: Taras <skalataras1@gmail.com>
+Date:   Tue Dec 1 17:17:42 2026 +0100
+
+    Feat/leaderboards backend endpoint (#113)
+    
+    * feat: add cached leaderboards endpoint with tests and docs
+    
+    * feat: live leaderboard updates with hourly&realtime safety refresh
+    
+    ---------
+    
+    Co-authored-by: rstriletskyi-edu <r.striletskyi@gsuite.us.edu.pl>
+
+[33mcommit 68de02ec88beca699b149bf14e8e22e7c440cc6c[m
+Author: Taras <skalataras1@gmail.com>
+Date:   Mon Nov 30 22:00:00 2026 +0100
+
+    Fix/77 harden ip and origin (#114)
+    
+    * fix: harden client IP resolution and restrict origin to Cloudflare (#77)
+    
+    * remove unnecessary comments
+
+[33mcommit 5d07eaf18c1ff5a6d0463e6b6abfc60032af8886[m
+Author: rstriletskyi-edu <r.striletskyi@gsuite.us.edu.pl>
+Date:   Mon Nov 30 19:04:59 2026 +0100
+
+    feature: collect user stats backend (#112)
+    
+    * feat: add stats collection
+    
+    * test: add unit and route test suites for backend services and endpoints
+
+[33mcommit eedca90770fef759ab4f3eb0206b96fcf89e66a1[m
+Author: rstriletskyi-edu <r.striletskyi@gsuite.us.edu.pl>
+Date:   Mon Nov 30 15:39:19 2026 +0100
+
+    feat: add flashcards preview backend (#111)
+
+[33mcommit 494bddfd00760b6683d6e92a93b1ce08546e227d[m
+Author: rstriletskyi-edu <r.striletskyi@gsuite.us.edu.pl>
+Date:   Mon Nov 30 15:28:15 2026 +0100
+
+    feat: add exit endpoint, tests and docs for it (#110)
+
+[33mcommit 6b47e68f8a197163f56a771e0c84077d7033204c[m
+Author: Jakub <jakub.sosna@o2.pl>
+Date:   Mon Nov 30 11:07:06 2026 +0100
+
+    fixes and UI improvements in branch: bugfix(BUG-03)/flashcard-view (#109)
+    
+    * refactor(learning-section): redesign flashcard view and embed cards inside section
+    
+    - restyle front and back flashcard views to match application theme
+    - improve answer textarea styling with shortcut hint and character counter footer
+    - preserve evaluation result field order and add verdict status styling on card back
+    - submit answer on enter and insert newline on shift+enter
+    - add commented-out category badge above flashcard question for future use
+    - keep learning section header visible above flashcards while replacing menu buttons
+    - lock flashcard and navigation vertical position when right column expands
+    - fix menu button text overflow on narrow viewports
+    - update unit tests for learning-section and display-cards
+    
+    * refactor(game-section): move game selector to top and expand game window layout
+    
+    - move game selector above game window and remove play button
+    - handle user authentication check and error display directly in game selector
+    - expand game window, blackjack table, and slots view to fill default column space
+    - update unit tests for game-section
+    
+    * fix(nav-bar): prevent element overlap and add responsive hamburger menu
+    
+    - replace absolute wallet positioning with responsive grid layout
+    - add collapsible hamburger menu for smaller viewports
+    - close mobile menu automatically on naviga

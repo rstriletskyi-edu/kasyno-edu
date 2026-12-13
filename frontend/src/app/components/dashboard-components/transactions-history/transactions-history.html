@@ -2,6 +2,81 @@
   <div class="card-title-row">
     <h2 id="transactions-heading">Historia transakcji</h2>
   </div>
-  <!-- Miejsce na docelową listę transakcji użytkownika -->
-  <div class="transactions-container"></div>
+
+  <div class="transactions-container">
+    @if (profileLoading()) {
+      <div class="state-placeholder" role="status" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <p class="spinner-text">Ładowanie profilu…</p>
+      </div>
+    } @else if (profileError()) {
+      <div class="muted-notice">
+        <p>Historia transakcji zostanie wczytana po pomyślnym pobraniu profilu użytkownika.</p>
+      </div>
+    } @else if (loading() && transactions().length === 0 && !error()) {
+      <div class="state-placeholder" role="status" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <p class="spinner-text">Ładowanie historii transakcji…</p>
+      </div>
+    } @else if (error()) {
+      <div class="error-banner" role="alert">
+        <p>{{ error() }}</p>
+        <button type="button" class="retry-button" (click)="loadInitialPage()" [disabled]="loading()">
+          Spróbuj ponownie
+        </button>
+      </div>
+    } @else if (transactions().length === 0) {
+      <div class="muted-notice">
+        <p>Brak historii transakcji</p>
+      </div>
+    } @else {
+      <ul class="transactions-list" aria-label="Lista transakcji">
+        @for (transaction of transactions(); track transaction.id) {
+          <li class="transaction-row">
+            <div class="transaction-details">
+              <span class="transaction-reason">{{ transaction.reason }}</span>
+              <time class="transaction-time" [attr.datetime]="transaction.timestamp">
+                {{ formatTimestamp(transaction.timestamp) }}
+              </time>
+            </div>
+            <strong
+              class="transaction-amount"
+              [class.transaction-amount--positive]="transaction.value > 0"
+              [class.transaction-amount--negative]="transaction.value < 0"
+            >
+              {{ formatAmount(transaction.value) }}
+            </strong>
+          </li>
+        }
+      </ul>
+
+      @if (paginationError()) {
+        <div class="error-banner pagination-error" role="alert">
+          <p>{{ paginationError() }}</p>
+        </div>
+      }
+
+      @if (hasMore()) {
+        <button
+          type="button"
+          class="load-more-button"
+          (click)="loadMore()"
+          [disabled]="loading()"
+        >
+          {{ loading() ? 'Ładowanie…' : 'Załaduj więcej' }}
+        </button>
+      }
+
+      @if (paginationError()) {
+        <button
+          type="button"
+          class="retry-button pagination-retry"
+          (click)="loadMore()"
+          [disabled]="loading()"
+        >
+          Spróbuj ponownie
+        </button>
+      }
+    }
+  </div>
 </section>
