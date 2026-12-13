@@ -188,13 +188,17 @@ export class Blackjack implements OnInit {
   }
 
   cardSymbol(card: BlackjackCard): string {
+    return `${card.rank}${this.cardSuitSymbol(card)}`;
+  }
+
+  cardSuitSymbol(card: BlackjackCard): string {
     const suits: Record<string, string> = {
       spades: '♠',
       hearts: '♥',
       diamonds: '♦',
       clubs: '♣',
     };
-    return `${card.rank}${suits[card.suit] ?? card.suit}`;
+    return suits[card.suit] ?? card.suit;
   }
 
   cardIsRed(card: BlackjackCard): boolean {
