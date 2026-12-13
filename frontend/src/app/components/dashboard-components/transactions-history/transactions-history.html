@@ -21,7 +21,12 @@
     } @else if (error()) {
       <div class="error-banner" role="alert">
         <p>{{ error() }}</p>
-        <button type="button" class="retry-button" (click)="loadInitialPage()" [disabled]="loading()">
+        <button
+          type="button"
+          class="retry-button"
+          (click)="loadInitialPage()"
+          [disabled]="loading()"
+        >
           Spróbuj ponownie
         </button>
       </div>
@@ -57,12 +62,7 @@
       }
 
       @if (hasMore()) {
-        <button
-          type="button"
-          class="load-more-button"
-          (click)="loadMore()"
-          [disabled]="loading()"
-        >
+        <button type="button" class="load-more-button" (click)="loadMore()" [disabled]="loading()">
           {{ loading() ? 'Ładowanie…' : 'Załaduj więcej' }}
         </button>
       }

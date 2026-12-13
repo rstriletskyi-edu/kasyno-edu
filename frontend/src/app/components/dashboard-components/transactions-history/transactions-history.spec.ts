@@ -29,9 +29,7 @@ describe('TransactionsHistory', () => {
 
     await TestBed.configureTestingModule({
       imports: [TransactionsHistory],
-      providers: [
-        { provide: TransactionHistoryService, useValue: { getTransactions } },
-      ],
+      providers: [{ provide: TransactionHistoryService, useValue: { getTransactions } }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TransactionsHistory);
@@ -78,7 +76,9 @@ describe('TransactionsHistory', () => {
   });
 
   it('shows empty state', async () => {
-    getTransactions.mockReturnValue(of({ items: [], limit: 20, next_cursor: null, has_more: false }));
+    getTransactions.mockReturnValue(
+      of({ items: [], limit: 20, next_cursor: null, has_more: false }),
+    );
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -87,9 +87,7 @@ describe('TransactionsHistory', () => {
   });
 
   it('handles an initial API error and retries', async () => {
-    getTransactions.mockReturnValueOnce(
-      throwError(() => new HttpErrorResponse({ status: 503 })),
-    );
+    getTransactions.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -111,12 +109,16 @@ describe('TransactionsHistory', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    getTransactions.mockReturnValueOnce(of({
-      items: [{ id: 'tx-3', value: 40, reason: 'Ruleta: wygrana', timestamp: '2026-12-10T10:00:00Z' }],
-      limit: 20,
-      next_cursor: null,
-      has_more: false,
-    }));
+    getTransactions.mockReturnValueOnce(
+      of({
+        items: [
+          { id: 'tx-3', value: 40, reason: 'Ruleta: wygrana', timestamp: '2026-12-10T10:00:00Z' },
+        ],
+        limit: 20,
+        next_cursor: null,
+        has_more: false,
+      }),
+    );
 
     component.loadMore();
     await fixture.whenStable();
@@ -131,12 +133,17 @@ describe('TransactionsHistory', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    getTransactions.mockReturnValueOnce(of({
-      items: [firstPage.items[1], { id: 'tx-3', value: 5, reason: 'Test', timestamp: '2026-12-10T10:00:00Z' }],
-      limit: 20,
-      next_cursor: null,
-      has_more: false,
-    }));
+    getTransactions.mockReturnValueOnce(
+      of({
+        items: [
+          firstPage.items[1],
+          { id: 'tx-3', value: 5, reason: 'Test', timestamp: '2026-12-10T10:00:00Z' },
+        ],
+        limit: 20,
+        next_cursor: null,
+        has_more: false,
+      }),
+    );
 
     component.loadMore();
     await fixture.whenStable();
@@ -163,9 +170,7 @@ describe('TransactionsHistory', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    getTransactions.mockReturnValueOnce(
-      throwError(() => new HttpErrorResponse({ status: 503 })),
-    );
+    getTransactions.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
     component.loadMore();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -173,7 +178,9 @@ describe('TransactionsHistory', () => {
     expect(component.transactions()).toHaveLength(2);
     expect(component.paginationError()).toContain('Firebase');
 
-    getTransactions.mockReturnValueOnce(of({ items: [], limit: 20, next_cursor: null, has_more: false }));
+    getTransactions.mockReturnValueOnce(
+      of({ items: [], limit: 20, next_cursor: null, has_more: false }),
+    );
     component.loadMore();
     await fixture.whenStable();
 

@@ -8,7 +8,10 @@ import { vi } from 'vitest';
 import { environment } from '../../../../environments/environment';
 import { CurrentUser, CurrentUserService } from '../../../services/current-user.service';
 import { FirebaseAuthService } from '../../../services/firebase-auth.service';
-import { TransactionHistoryResponse, TransactionHistoryService } from '../../../services/transaction-history.service';
+import {
+  TransactionHistoryResponse,
+  TransactionHistoryService,
+} from '../../../services/transaction-history.service';
 import { UserStatsResponse, UserStatsService } from '../../../services/user-stats.service';
 import { FLASHCARD_STATE_STORAGE_KEY } from '../../learning-section/display-cards/display-cards';
 import { UserStats } from '../user-stats/user-stats';
@@ -86,7 +89,12 @@ describe('Dashboard', () => {
     getMe.mockReset().mockReturnValue(of(profile));
     getUserStats.mockReset().mockReturnValue(of(mockStats));
     getTransactions.mockReset().mockReturnValue(
-      of({ items: [], limit: 20, next_cursor: null, has_more: false } as TransactionHistoryResponse),
+      of({
+        items: [],
+        limit: 20,
+        next_cursor: null,
+        has_more: false,
+      } as TransactionHistoryResponse),
     );
     getIdToken.mockReset().mockResolvedValue(null);
 
