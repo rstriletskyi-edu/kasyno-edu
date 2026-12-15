@@ -14,11 +14,13 @@ describe('SignUp', () => {
   const firebaseUser = { uid: 'u1' };
   const auth = {
     signUp: vi.fn(),
+    signInWithGoogle: vi.fn(),
+    signInWithFacebook: vi.fn(),
     sendVerificationEmail: vi.fn(),
     deleteAccount: vi.fn(),
     signOut: vi.fn(),
   };
-  const users = { register: vi.fn() };
+  const users = { register: vi.fn(), getMe: vi.fn(), clearMe: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
@@ -89,5 +91,16 @@ describe('SignUp', () => {
 
     const error = (fixture.nativeElement as HTMLElement).querySelector('label span.error');
     expect(error?.textContent).toContain('Podaj prawidłowy adres e-mail');
+  });
+
+  it('navigates to /home after verified Google sign-up', async () => {
+    auth.signInWithGoogle.mockResolvedValue({ uid: 'u1', emailVerified: true });
+    users.register.mockReturnValue(of({}));
+    users.getMe.mockReturnValue(of({ uid: 'u1', email_verified: true, profile: { credits: 0 } }));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    await component.signUpWithGoogle();
+
+    expect(navigate).toHaveBeenCalledWith(['/home']);
   });
 });

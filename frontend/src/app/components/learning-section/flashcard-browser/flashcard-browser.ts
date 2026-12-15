@@ -1,11 +1,15 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { output } from '@angular/core';
+import { finalize } from 'rxjs';
 import {
   Flashcard,
   FlashcardsService,
   PaginatedFlashcards,
 } from '../../../services/flashcards.service';
+import { LocalStorageService } from '../../../services/local-storage.service';
+
+export const FLASHCARD_BROWSER_PAGE_STORAGE_KEY = 'flashcard_browser_page';
 
 @Component({
   imports: [],
@@ -15,6 +19,8 @@ import {
 })
 export class FlashcardBrowser {
   private readonly flashcardsService = inject(FlashcardsService);
+  private readonly storageService = inject(LocalStorageService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly returnToMenuEvent = output<void>();
   readonly flashcards = signal<Flashcard[]>([]);
@@ -26,25 +32,35 @@ export class FlashcardBrowser {
   readonly revealedIds = signal<Set<string>>(new Set());
 
   constructor() {
-    this.loadPage();
+    const savedPage = this.storageService.getItem<number>(FLASHCARD_BROWSER_PAGE_STORAGE_KEY);
+    const initialPage =
+      typeof savedPage === 'number' && Number.isInteger(savedPage) && savedPage >= 1
+        ? savedPage
+        : 1;
+    this.loadPage(initialPage);
   }
 
   loadPage(page = this.page()): void {
     this.loading.set(true);
     this.loadError.set(false);
 
-    this.flashcardsService.getFlashcards(page, this.pageSize()).subscribe({
-      next: (response: PaginatedFlashcards) => {
-        this.flashcards.set(response.items);
-        this.page.set(response.page);
-        this.totalPages.set(response.total_pages);
-        this.loading.set(false);
-      },
-      error: (_error: HttpErrorResponse) => {
-        this.loadError.set(true);
-        this.loading.set(false);
-      },
-    });
+    this.flashcardsService
+      .getFlashcards(page, this.pageSize())
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: (response: PaginatedFlashcards) => {
+          this.flashcards.set(response.items);
+          this.page.set(response.page);
+          this.totalPages.set(response.total_pages);
+          this.storageService.setItem<number>(FLASHCARD_BROWSER_PAGE_STORAGE_KEY, response.page);
+        },
+        error: (_error: HttpErrorResponse) => {
+          this.loadError.set(true);
+        },
+      });
   }
 
   previousPage(): void {
@@ -74,6 +90,7 @@ export class FlashcardBrowser {
   }
 
   returnToMenu(): void {
+    this.storageService.removeItem(FLASHCARD_BROWSER_PAGE_STORAGE_KEY);
     this.returnToMenuEvent.emit();
   }
 }

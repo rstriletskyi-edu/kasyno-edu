@@ -43,7 +43,12 @@
 
             <div class="display-card-answer">
               <label class="answer-label" for="flashcard-answer-input">Twoja odpowiedź</label>
-              <div class="answer-input-wrapper">
+              <div
+                class="answer-input-wrapper"
+                [class.cheating-attempt]="attemptOnCheating()"
+                [class.cheating-shake]="cheatingShake()"
+                (animationend)="cheatingShake.set(false)"
+              >
                 <textarea
                   id="flashcard-answer-input"
                   class="answer-textarea"
@@ -52,6 +57,8 @@
                   [attr.maxlength]="maxAnswerLength"
                   (input)="updateAnswer($any($event.target).value)"
                   (keydown)="onAnswerKeydown($event)"
+                  (paste)="onPasteAttempt($event)"
+                  (drop)="onPasteAttempt($event)"
                 ></textarea>
                 <div class="answer-input-footer">
                   <span class="answer-shortcut-hint">

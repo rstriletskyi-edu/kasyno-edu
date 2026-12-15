@@ -29,7 +29,7 @@ describe('Settings', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should navigate to /home and preserve saved flashcard state when clicking Powrót do fiszek', () => {
+  it('should navigate to /home and preserve saved flashcard state when clicking Powrót do menu', () => {
     const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     sessionStorage.setItem(
       FLASHCARD_STATE_STORAGE_KEY,
