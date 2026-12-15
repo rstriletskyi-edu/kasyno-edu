@@ -1,8 +1,9 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subscription } from 'rxjs';
+import { finalize } from 'rxjs';
 import { CurrentUserService } from '../../../../../services/current-user.service';
 import {
   SlotsConfig,
@@ -19,9 +20,11 @@ import {
   templateUrl: './slots.html',
   styleUrl: './slots.css',
 })
-export class Slots implements OnInit, OnDestroy {
+export class Slots implements OnInit {
   private readonly SlotsClient = inject(SlotsClient);
   private readonly users = inject(CurrentUserService);
+  private readonly destroyRef = inject(DestroyRef);
+
   readonly symbolIcons: Record<string, string> = {
     cherry: 'cherry.svg',
     lemon: 'lemon.svg',
@@ -30,9 +33,11 @@ export class Slots implements OnInit, OnDestroy {
     star: 'star.svg',
     seven: 'seven.svg',
   };
+
   symbolIcon(id: string): string {
     return this.symbolIcons[id] ?? 'icons/cherry.svg';
   }
+
   config = signal<SlotsConfig | null>(null);
   betAmount = signal(1);
 
@@ -48,65 +53,52 @@ export class Slots implements OnInit, OnDestroy {
 
   result = signal<SlotsSpinResponse | null>(null);
 
-  private spinSubscription?: Subscription;
-  private configSubscription?: Subscription;
-
   private readonly animationTimeouts = new Set<ReturnType<typeof setTimeout>>();
 
+  constructor() {
+    this.destroyRef.onDestroy(() => this.clearAnimationTimers());
+  }
+
   ngOnInit(): void {
-    // Load slots configuration
-    this.configSubscription = this.SlotsClient.getConfig().subscribe({
-      next: (config) => {
-        this.config.set(config);
-        this.betAmount.set(config.min_bet_amount);
-
-        this.reels.set(Array.from({ length: config.reels }, () => config.symbols[0]?.id ?? ''));
-
-        this.reelStrips.set(this.reels().map((id) => [id]));
-
-        this.reelRolling.set(Array.from({ length: config.reels }, () => false));
-
-        this.loadingConfig.set(false);
-      },
-      error: (error: unknown) => {
-        console.error('Slots configuration error:', error);
-
-        if (error instanceof HttpErrorResponse) {
-          console.error('Status:', error.status);
-          console.error('URL:', error.url);
-          console.error('Response:', error.error);
-        }
-
-        this.configError.set(this.getErrorMessage(error, 'Nie udało się pobrać konfiguracji gry.'));
-
-        this.loadingConfig.set(false);
-      },
-    });
-
-    this.users.getMe().subscribe({
-      next: (user) => this.balance.set(user.profile.credits),
-      error: () => {
-        this.errorMessage.set('Nie udało się pobrać salda konta.');
-      },
-    });
+    this.loadConfig();
+    this.loadBalance();
   }
 
-  ngOnDestroy(): void {
-    this.configSubscription?.unsubscribe();
-    this.spinSubscription?.unsubscribe();
-    this.clearAnimationTimers();
+  loadConfig(): void {
+    this.loadingConfig.set(true);
+    this.configError.set('');
+
+    this.SlotsClient.getConfig()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loadingConfig.set(false)),
+      )
+      .subscribe({
+        next: (config) => {
+          this.config.set(config);
+          this.betAmount.set(config.min_bet_amount);
+          this.reels.set(Array.from({ length: config.reels }, () => config.symbols[0]?.id ?? ''));
+          this.reelStrips.set(this.reels().map((id) => [id]));
+          this.reelRolling.set(Array.from({ length: config.reels }, () => false));
+        },
+        error: (error: unknown) => {
+          this.configError.set(
+            this.getErrorMessage(error, 'Nie udało się pobrać konfiguracji gry.'),
+          );
+        },
+      });
   }
 
-  get canSpin(): boolean {
-    const config = this.config();
-
-    return (
-      !!config &&
-      !this.spinning() &&
-      Number.isInteger(this.betAmount()) &&
-      this.betAmount() >= config.min_bet_amount &&
-      this.betAmount() <= config.max_bet_amount
-    );
+  private loadBalance(): void {
+    this.users
+      .getMe()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (user) => this.balance.set(user.profile.credits),
+        error: (error: unknown) => {
+          this.errorMessage.set(this.getErrorMessage(error, 'Nie udało się pobrać salda konta.'));
+        },
+      });
   }
 
   get betIsValid(): boolean {
@@ -117,6 +109,17 @@ export class Slots implements OnInit, OnDestroy {
       Number.isInteger(this.betAmount()) &&
       this.betAmount() >= config.min_bet_amount &&
       this.betAmount() <= config.max_bet_amount
+    );
+  }
+
+  get hasInsufficientBalance(): boolean {
+    const currentBalance = this.balance();
+    return currentBalance !== null && this.betIsValid && this.betAmount() > currentBalance;
+  }
+
+  get canSpin(): boolean {
+    return (
+      this.betIsValid && !this.spinning() && this.balance() !== null && !this.hasInsufficientBalance
     );
   }
 
@@ -133,52 +136,38 @@ export class Slots implements OnInit, OnDestroy {
       return;
     }
 
-    console.log('[SLOTS] Starting spin');
-
     this.spinning.set(true);
     this.result.set(null);
     this.errorMessage.set('');
 
     const previousReels = [...this.reels()];
-
     this.startReelAnimation();
 
-    console.log('[SLOTS] Animation started:', {
-      reelRolling: this.reelRolling(),
-      reelStrips: this.reelStrips(),
-    });
-
-    this.spinSubscription = this.SlotsClient.spin(this.betAmount()).subscribe({
-      next: (response) => {
-        console.log('[SLOTS] HTTP response received:', response);
-
-        try {
-          this.stopOnServerResult(response);
-          console.log('[SLOTS] stopOnServerResult executed');
-        } catch (error) {
-          console.error('[SLOTS] Error processing response:', error);
-
+    this.SlotsClient.spin(this.betAmount())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          try {
+            this.stopOnServerResult(response);
+          } catch {
+            this.clearAnimationTimers();
+            this.reels.set(previousReels);
+            this.reelRolling.set(this.reels().map(() => false));
+            this.reelStrips.set(this.reels().map((id) => [id]));
+            this.spinning.set(false);
+            this.errorMessage.set('Błąd przetwarzania wyniku obrotu.');
+          }
+        },
+        error: (error: unknown) => {
           this.clearAnimationTimers();
+          this.reels.set(previousReels);
           this.reelRolling.set(this.reels().map(() => false));
+          this.reelStrips.set(this.reels().map((id) => [id]));
           this.spinning.set(false);
-          this.errorMessage.set('Error processing spin result.');
-        }
-      },
-      error: (error: unknown) => {
-        console.error('[SLOTS] HTTP request failed:', error);
 
-        this.clearAnimationTimers();
-        this.reels.set(previousReels);
-        this.reelRolling.set(this.reels().map(() => false));
-        this.reelStrips.set(this.reels().map((id) => [id]));
-        this.spinning.set(false);
-
-        this.errorMessage.set(this.getErrorMessage(error, 'Nie udało się wykonać obrotu.'));
-      },
-      complete: () => {
-        console.log('[SLOTS] HTTP observable completed');
-      },
-    });
+          this.errorMessage.set(this.getErrorMessage(error, 'Nie udało się wykonać obrotu.'));
+        },
+      });
   }
 
   private startReelAnimation(): void {
@@ -202,12 +191,9 @@ export class Slots implements OnInit, OnDestroy {
   }
 
   private stopOnServerResult(response: SlotsSpinResponse): void {
-    console.log('[SLOTS] Processing reels:', response.reels);
-
     this.clearAnimationTimers();
 
     if (response.reels.length !== this.reels().length) {
-      console.error('[SLOTS] Reel count mismatch');
       this.reelRolling.set(this.reels().map(() => false));
       this.reelStrips.set(this.reels().map((id) => [id]));
       this.spinning.set(false);
@@ -218,11 +204,7 @@ export class Slots implements OnInit, OnDestroy {
     const reelCount = response.reels.length;
 
     response.reels.forEach((symbolId, index) => {
-      console.log(`[SLOTS] Scheduling reel ${index}`);
-
       this.addTimeout(() => {
-        console.log(`[SLOTS] Stopping reel ${index}: ${symbolId}`);
-
         this.reelRolling.set(
           this.reelRolling().map((rolling, i) => (i === index ? false : rolling)),
         );
@@ -234,11 +216,9 @@ export class Slots implements OnInit, OnDestroy {
         this.reels.set(this.reels().map((reel, i) => (i === index ? symbolId : reel)));
 
         if (index === reelCount - 1) {
-          console.log('[SLOTS] All reels stopped');
-
           this.result.set(response);
           this.balance.set(response.new_balance);
-          this.users.credits.set(response.new_balance);
+          this.users.updateCredits(response.new_balance);
           this.spinning.set(false);
         }
       }, index * 450);
@@ -277,25 +257,27 @@ export class Slots implements OnInit, OnDestroy {
       return fallback;
     }
 
-    const detail = error.error?.detail;
-
-    if (typeof detail === 'string') {
-      return detail;
-    }
-
     switch (error.status) {
+      case 0:
+        return 'Nie można połączyć się z serwerem gry.';
       case 400:
-        return 'Masz za mało kredytów na ten zakład.';
+        return 'Masz za mało żetonów na ten zakład.';
       case 401:
-        return 'Zaloguj się ponownie, aby kontynuować.';
+        return 'Zaloguj się ponownie, aby zagrać.';
       case 403:
-        return 'Twoje konto nie ma uprawnień do wykonania tej akcji.';
+        return 'Potwierdź adres e-mail, aby zagrać.';
+      case 404:
+        return 'Nie znaleziono zasobu gry. Odśwież stronę i spróbuj ponownie.';
       case 422:
-        return 'Nieprawidłowa kwota zakładu.';
+        return 'Nieprawidłowa kwota zakładu lub przekroczony limit stołu.';
       case 429:
         return 'Zbyt wiele prób. Spróbuj ponownie za chwilę.';
+      case 500:
+      case 502:
+      case 504:
+        return 'Wystąpił błąd serwera gry. Spróbuj ponownie później.';
       case 503:
-        return 'Usługa jest chwilowo niedostępna.';
+        return 'Gra jest chwilowo niedostępna. Spróbuj ponownie później.';
       default:
         return fallback;
     }

@@ -11,12 +11,10 @@
         <div class="icon-wrapper">
           <span>📚</span>
         </div>
-        <h2>Strefa Nauki</h2>
+        <h2>Nauka</h2>
       </div>
 
-      <p class="description">
-        Zdobywaj wiedzę, rozwiązuj quizy i zgarniaj dodatkowe darmowe żetony na grę!
-      </p>
+      <p class="description">Udzielaj odpowiedzi na pytania i zdobądź żetony na grę!</p>
 
       @if (displayCardVisible()) {
         <display-cards
@@ -41,10 +39,10 @@
             {{ loading() ? 'Rozpoczynanie...' : 'Rozpocznij naukę' }}
           </button>
           <button class="leaderboard-button" type="button" (click)="goToLeaderboard()">
-            <span> Tabela liderów </span>
+            <span> Rankingi </span>
           </button>
           <button class="browse-button" type="button" (click)="goToFlashcardBrowser()">
-            <span> Przeglądaj fiszki </span>
+            <span> Przeglądaj pytania </span>
           </button>
         </div>
       }
