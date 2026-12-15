@@ -11,7 +11,107 @@
 }
 
 .transactions-container {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   width: 100%;
   min-height: 240px;
+  gap: 0.85rem;
+}
+
+.transactions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.transaction-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 58px;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 10px;
+  background: rgba(30, 41, 59, 0.55);
+}
+
+.transaction-details {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.transaction-reason {
+  overflow-wrap: anywhere;
+  color: #f1f5f9;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.transaction-time {
+  color: #94a3b8;
+  font-size: 0.78rem;
+}
+
+.transaction-amount {
+  flex: 0 0 auto;
+  color: #e2e8f0;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.transaction-amount--positive {
+  color: #6ee7b7;
+}
+
+.transaction-amount--negative {
+  color: #fca5a5;
+}
+
+.load-more-button {
+  align-self: center;
+  min-width: 132px;
+  min-height: 38px;
+  border: 1px solid rgba(96, 165, 250, 0.38);
+  border-radius: 8px;
+  background: rgba(59, 130, 246, 0.18);
+  color: #bfdbfe;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.load-more-button:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.28);
+}
+
+.load-more-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pagination-error {
+  margin-top: 0.25rem;
+}
+
+.pagination-retry {
+  align-self: center;
+}
+
+@media (max-width: 680px) {
+  .transaction-row {
+    align-items: flex-start;
+  }
+
+  .transaction-amount {
+    max-width: 42%;
+    text-align: right;
+  }
 }
