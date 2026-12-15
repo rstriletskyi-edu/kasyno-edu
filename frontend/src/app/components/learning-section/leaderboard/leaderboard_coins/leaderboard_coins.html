@@ -1,31 +1,27 @@
-<div class="leaderboard-container">
-  <h2 class="leaderboard-title">Coins leaderboard</h2>
-
-  @if (updatedAt) {
-    <p class="leaderboard-loading">Last updated: {{ updatedAt | date: 'dd.MM.yyyy HH:mm' }}</p>
-  }
+<div class="leaderboard-container" [style.--row-count]="visibleRowCount()">
+  <h2 class="leaderboard-title">Ranking żetonów</h2>
 
   <div class="leaderboard-table-wrapper">
-    @if (loading) {
-      <div class="leaderboard-loading">Loading leaderboard...</div>
-    } @else if (error) {
+    @if (loading()) {
+      <div class="leaderboard-loading">Ładowanie rankingu…</div>
+    } @else if (error()) {
       <div class="empty-leaderboard">
-        {{ error }}
+        {{ error() }}
         <br />
-        <button type="button" (click)="retry()">Try again</button>
+        <button type="button" (click)="retry()">Spróbuj ponownie</button>
       </div>
     } @else {
       <table class="leaderboard-table">
         <thead>
           <tr>
-            <th>Rank</th>
-            <th>Player</th>
-            <th>Coins</th>
+            <th>Miejsce</th>
+            <th>Gracz</th>
+            <th>Żetony</th>
           </tr>
         </thead>
 
         <tbody>
-          @for (record of leaderboard; track record.rank) {
+          @for (record of leaderboard(); track record.rank) {
             <tr [class.current-player]="record.isCurrentUser">
               <td>{{ record.rank }}</td>
               <td>{{ record.username }}</td>
@@ -33,51 +29,23 @@
             </tr>
           }
 
-          @if (playerRecord && !isPlayerOnCurrentPage) {
-            <tr class="current-player player-separator">
-              <td>{{ playerRecord.rank }}</td>
-              <td>{{ playerRecord.username }} (You)</td>
-              <td>{{ playerRecord.value }}</td>
-            </tr>
+          @if (playerRecord(); as record) {
+            @if (!isPlayerOnCurrentPage()) {
+              <tr class="current-player player-separator">
+                <td>{{ record.rank }}</td>
+                <td>{{ record.username }} (Ty)</td>
+                <td>{{ record.value }}</td>
+              </tr>
+            }
           }
 
-          @if (leaderboard.length === 0 && !playerRecord) {
+          @if (leaderboard().length === 0 && !playerRecord()) {
             <tr>
-              <td colspan="3" class="empty-leaderboard">No leaderboard records found.</td>
+              <td colspan="3" class="empty-leaderboard">Brak wyników w rankingu.</td>
             </tr>
           }
         </tbody>
       </table>
     }
-  </div>
-
-  <div class="leaderboard-controls">
-    <label for="coinsPageSize">Records per page:</label>
-
-    <select
-      id="coinsPageSize"
-      [value]="pageSize"
-      (change)="changePageSize(+$any($event.target).value)"
-    >
-      <option [value]="20">20</option>
-      <option [value]="50">50</option>
-      <option [value]="100">100</option>
-    </select>
-  </div>
-
-  <div class="leaderboard-pagination">
-    <button class="return-button" type="button" (click)="returnToMenu()">Powrót do menu</button>
-
-    <div class="pagination-buttons">
-      <button type="button" (click)="previousPage()" [disabled]="currentPage <= 1 || loading">
-        Previous
-      </button>
-
-      <span>Page {{ currentPage }} of {{ totalPages }}</span>
-
-      <button type="button" (click)="nextPage()" [disabled]="currentPage >= totalPages || loading">
-        Next
-      </button>
-    </div>
   </div>
 </div>

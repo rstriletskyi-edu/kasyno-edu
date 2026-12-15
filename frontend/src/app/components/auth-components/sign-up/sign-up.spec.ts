@@ -14,11 +14,13 @@ describe('SignUp', () => {
   const firebaseUser = { uid: 'u1' };
   const auth = {
     signUp: vi.fn(),
+    signInWithGoogle: vi.fn(),
+    signInWithFacebook: vi.fn(),
     sendVerificationEmail: vi.fn(),
     deleteAccount: vi.fn(),
     signOut: vi.fn(),
   };
-  const users = { register: vi.fn() };
+  const users = { register: vi.fn(), getMe: vi.fn(), clearMe: vi.fn() };
 
   beforeEach(async () => {
     vi.resetAllMocks();
@@ -38,6 +40,7 @@ describe('SignUp', () => {
 
     fixture = TestBed.createComponent(SignUp);
     component = fixture.componentInstance;
+    component.username = 'LuckyAce';
     component.email = 'a@b.pl';
     component.password = 'secret1';
     component.confirmPassword = 'secret1';
@@ -55,6 +58,7 @@ describe('SignUp', () => {
     await component.submit();
 
     expect(users.register).toHaveBeenCalledOnce();
+    expect(users.register).toHaveBeenCalledWith('LuckyAce');
     expect(auth.sendVerificationEmail).toHaveBeenCalledWith(firebaseUser);
     expect(auth.deleteAccount).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/auth/account-activation']);
@@ -70,6 +74,16 @@ describe('SignUp', () => {
     expect(auth.sendVerificationEmail).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
     expect(component.errorMessage()).toContain('Spróbuj ponownie');
+  });
+
+  it('requires a username of 3-20 characters before creating any account', async () => {
+    component.username = '  ab ';
+
+    await component.submit();
+
+    expect(auth.signUp).not.toHaveBeenCalled();
+    expect(users.register).not.toHaveBeenCalled();
+    expect(component.errorMessage()).toContain('Nazwa użytkownika');
   });
 
   it('does not call the backend when Firebase sign-up fails', async () => {
@@ -89,5 +103,16 @@ describe('SignUp', () => {
 
     const error = (fixture.nativeElement as HTMLElement).querySelector('label span.error');
     expect(error?.textContent).toContain('Podaj prawidłowy adres e-mail');
+  });
+
+  it('navigates to /home after verified Google sign-up', async () => {
+    auth.signInWithGoogle.mockResolvedValue({ uid: 'u1', emailVerified: true });
+    users.register.mockReturnValue(of({}));
+    users.getMe.mockReturnValue(of({ uid: 'u1', email_verified: true, profile: { credits: 0 } }));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    await component.signUpWithGoogle();
+
+    expect(navigate).toHaveBeenCalledWith(['/home']);
   });
 });

@@ -19,6 +19,10 @@ export class SignUp {
   private readonly users = inject(CurrentUserService);
   private readonly router = inject(Router);
 
+  readonly usernameMinLength = 3;
+  readonly usernameMaxLength = 20;
+
+  username = '';
   email = '';
   password = '';
   confirmPassword = '';
@@ -27,6 +31,13 @@ export class SignUp {
 
   async submit(): Promise<void> {
     this.errorMessage.set('');
+    const username = this.username.trim();
+    if (username.length < this.usernameMinLength || username.length > this.usernameMaxLength) {
+      this.errorMessage.set(
+        `Nazwa użytkownika musi mieć od ${this.usernameMinLength} do ${this.usernameMaxLength} znaków.`,
+      );
+      return;
+    }
     if (this.password !== this.confirmPassword) {
       this.errorMessage.set('Podane hasła nie są takie same.');
       return;
@@ -36,11 +47,9 @@ export class SignUp {
     try {
       const user = await this.auth.signUp(this.email, this.password);
       try {
-        await firstValueFrom(this.users.register());
+        await firstValueFrom(this.users.register(username));
         await this.auth.sendVerificationEmail(user);
       } catch (error) {
-        // Firebase account exists but the backend profile does not: roll back so
-        // both sides stay consistent and the user can simply register again.
         try {
           await this.auth.deleteAccount(user);
         } catch {
@@ -67,7 +76,8 @@ export class SignUp {
     try {
       const user = await this.auth.signInWithGoogle();
       await this.registerProfile();
-      await this.router.navigate([user.emailVerified ? '/dashboard' : '/auth/account-activation']);
+      await this.syncCurrentUser(user.emailVerified);
+      await this.router.navigate([user.emailVerified ? '/home' : '/auth/account-activation']);
     } catch (error) {
       this.errorMessage.set(firebaseErrorMessage(error));
     } finally {
@@ -81,7 +91,8 @@ export class SignUp {
     try {
       const user = await this.auth.signInWithFacebook();
       await this.registerProfile();
-      await this.router.navigate([user.emailVerified ? '/dashboard' : '/auth/account-activation']);
+      await this.syncCurrentUser(user.emailVerified);
+      await this.router.navigate([user.emailVerified ? '/home' : '/auth/account-activation']);
     } catch (error) {
       this.errorMessage.set(firebaseErrorMessage(error));
     } finally {
@@ -89,7 +100,19 @@ export class SignUp {
     }
   }
 
-  /** Idempotent: creates the backend profile for social accounts (no-op if it exists). */
+  private async syncCurrentUser(emailVerified: boolean): Promise<void> {
+    if (!emailVerified) {
+      this.users.clearMe();
+      return;
+    }
+
+    try {
+      await firstValueFrom(this.users.getMe());
+    } catch {
+      this.users.clearMe();
+    }
+  }
+
   private async registerProfile(): Promise<void> {
     try {
       await firstValueFrom(this.users.register());
