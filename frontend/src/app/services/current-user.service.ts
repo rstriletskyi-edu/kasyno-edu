@@ -42,9 +42,15 @@ export class CurrentUserService {
     this._user.update((u) => (u ? { ...u, profile: { ...u.profile, credits: amount } } : u));
   }
 
-  register() {
+  /**
+   * Creates users/{uid} on the backend (201), storing `username` as the player's display name
+   * (shown on the leaderboard). Without a username the backend falls back to the token's name. A 409 means the profile already exists,
+   * which is fine here, so it resolves with `null`; any other error is rethrown.
+   */
+  register(username?: string) {
+    const body = username?.trim() ? { username: username.trim() } : {};
     return this.http
-      .post<CurrentUser>(`${environment.apiUrl}/auth/register`, {})
+      .post<CurrentUser>(`${environment.apiUrl}/auth/register`, body)
       .pipe(
         catchError((error: unknown) =>
           error instanceof HttpErrorResponse && error.status === 409

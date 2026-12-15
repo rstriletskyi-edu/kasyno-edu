@@ -1,6 +1,25 @@
 <h1>Rejestracja</h1>
 <form (ngSubmit)="submit()" #signUpForm="ngForm">
   <label>
+    Nazwa użytkownika
+    <input
+      type="text"
+      name="username"
+      [(ngModel)]="username"
+      #usernameField="ngModel"
+      autocomplete="username"
+      [minlength]="usernameMinLength"
+      [maxlength]="usernameMaxLength"
+      pattern=".*\S.*"
+      required
+    />
+    @if (usernameField.touched && usernameField.invalid) {
+      <span class="message error" role="alert">
+        Nazwa użytkownika musi mieć od {{ usernameMinLength }} do {{ usernameMaxLength }} znaków.
+      </span>
+    }
+  </label>
+  <label>
     E-mail
     <input
       type="email"

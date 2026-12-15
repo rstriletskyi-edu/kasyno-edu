@@ -121,6 +121,50 @@ def test_register_creates_missing_profile(
     assert db.seen_uids == [DEFAULT_UID]
 
 
+def test_register_stores_username_from_body_as_display_name(
+    auth_client: Callable[..., tuple[TestClient, FakeFirestoreDB]],
+) -> None:
+    client, db = auth_client(exists=False)
+
+    response = client.post(
+        "/api/auth/register", headers=AUTH_HEADERS, json={"username": "  LuckyAce  "}
+    )
+
+    assert response.status_code == 201
+    assert response.json()["display_name"] == "LuckyAce"
+    assert db.user_doc.create_calls == [
+        {"created_at": SERVER_TIMESTAMP, "credits": 0, "display_name": "LuckyAce"}
+    ]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"username": "ab"}, {"username": "x" * 21}, {"username": "   "}, {"username": 5}],
+)
+def test_register_rejects_invalid_username_without_creating_profile(
+    auth_client: Callable[..., tuple[TestClient, FakeFirestoreDB]],
+    body: dict[str, object],
+) -> None:
+    client, db = auth_client(exists=False)
+
+    response = client.post("/api/auth/register", headers=AUTH_HEADERS, json=body)
+
+    assert response.status_code == 422
+    assert db.user_doc.create_calls == []
+
+
+def test_me_returns_display_name_from_firestore_not_token(
+    auth_client: Callable[..., tuple[TestClient, FakeFirestoreDB]],
+) -> None:
+    client, db = auth_client(credits=0, extra_fields={"display_name": "LuckyAce"})
+
+    response = client.get("/api/auth/me", headers=AUTH_HEADERS)
+
+    assert response.status_code == 200
+    assert response.json()["display_name"] == "LuckyAce"
+    assert db.user_doc.update_calls == []
+
+
 def test_register_existing_profile_returns_409_and_is_not_overwritten(
     auth_client: Callable[..., tuple[TestClient, FakeFirestoreDB]],
 ) -> None:

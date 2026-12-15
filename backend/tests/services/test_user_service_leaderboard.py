@@ -174,6 +174,14 @@ def test_register_user_adds_the_new_player_with_zero_credits_and_name() -> None:
     assert leaderboard.updates == [(DEFAULT_UID, {"credits": 0, "display_name": "Learner"})]
 
 
+def test_register_user_sends_the_chosen_username_not_the_token_name() -> None:
+    service, _db, leaderboard = build(exists=False)
+
+    service.register_user(make_user(display_name="Learner"), username="LuckyAce")
+
+    assert leaderboard.updates == [(DEFAULT_UID, {"credits": 0, "display_name": "LuckyAce"})]
+
+
 def test_register_user_without_a_token_name_adds_the_player_without_a_name() -> None:
     service, _db, leaderboard = build(exists=False)
 

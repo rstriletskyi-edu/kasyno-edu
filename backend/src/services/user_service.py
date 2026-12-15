@@ -609,8 +609,9 @@ class UserService:
         except (GoogleAPICallError, RetryError, GoogleAuthError, ValidationError):
             raise ProfileUnavailableError() from None
 
+        stored_display_name = self._normalize_display_name(data.get("display_name"))
         token_display_name = self._normalize_display_name(user.display_name)
-        if self._normalize_display_name(data.get("display_name")) is None and token_display_name is not None:
+        if stored_display_name is None and token_display_name is not None:
             try:
                 reference.update({"display_name": token_display_name})
             except (GoogleAPICallError, RetryError, GoogleAuthError) as exc:
@@ -618,16 +619,23 @@ class UserService:
             else:
                 self._publish_to_leaderboard(user.uid, display_name=token_display_name)
 
-        return CurrentUserResponse(**user.model_dump(), profile=profile)
+        # The name stored in Firestore is the source of truth; the token is only a fallback.
+        return self._build_response(user, profile, stored_display_name or token_display_name)
 
-    def register_user(self, user: AuthenticatedUser) -> CurrentUserResponse:
-        """Create users/{uid} only if it does not exist; an existing profile is never changed."""
+    def register_user(self, user: AuthenticatedUser, username: str | None = None) -> CurrentUserResponse:
+        """Create users/{uid} only if it does not exist; an existing profile is never changed.
+
+        display_name is the username chosen at sign-up, falling back to the token's name
+        (e.g. Google/Facebook sign-up, which skips the form).
+        """
         self._validate_uid(user.uid)
 
         try:
             reference = self._db.collection("users").document(user.uid)
             initial_doc: dict[str, object] = {"created_at": SERVER_TIMESTAMP, "credits": 0}
-            display_name = self._normalize_display_name(user.display_name)
+            display_name = self._normalize_display_name(username) or self._normalize_display_name(
+                user.display_name
+            )
             if display_name is not None:
                 initial_doc["display_name"] = display_name
             try:
@@ -642,4 +650,12 @@ class UserService:
         except (GoogleAPICallError, RetryError, GoogleAuthError, ValidationError):
             raise ProfileUnavailableError() from None
 
-        return CurrentUserResponse(**user.model_dump(), profile=profile)
+        return self._build_response(user, profile, display_name)
+
+    @staticmethod
+    def _build_response(
+        user: AuthenticatedUser, profile: UserProfile, display_name: str | None
+    ) -> CurrentUserResponse:
+        return CurrentUserResponse(
+            **(user.model_dump() | {"display_name": display_name}), profile=profile
+        )
