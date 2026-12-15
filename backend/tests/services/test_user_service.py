@@ -202,6 +202,16 @@ def test_register_user_creates_profile_once_and_rejects_duplicates() -> None:
     assert no_name_db.user_doc.create_calls == [{"created_at": SERVER_TIMESTAMP, "credits": 0}]
 
 
+def test_register_user_prefers_username_over_token_name() -> None:
+    db = FakeFirestoreDB(exists=False)
+    created = UserService(db).register_user(make_user(), username=" LuckyAce ")  # type: ignore[arg-type]
+
+    assert created.display_name == "LuckyAce"
+    assert db.user_doc.create_calls == [
+        {"created_at": SERVER_TIMESTAMP, "credits": 0, "display_name": "LuckyAce"}
+    ]
+
+
 def test_get_current_user_display_name_backfill_behavior() -> None:
     # Missing display_name on Firestore doc -> backfilled from token.
     db_missing_name = FakeFirestoreDB(credits=10)
@@ -212,7 +222,8 @@ def test_get_current_user_display_name_backfill_behavior() -> None:
 
     # Already present display_name -> never overwritten.
     db_with_name = FakeFirestoreDB(credits=10, extra_fields={"display_name": "StoredName"})
-    UserService(db_with_name).get_current_user(make_user(display_name="NewName"))  # type: ignore[arg-type]
+    stored = UserService(db_with_name).get_current_user(make_user(display_name="NewName"))  # type: ignore[arg-type]
+    assert stored.display_name == "StoredName"
     assert db_with_name.user_doc.update_calls == []
     assert db_with_name.state["doc_data"]["display_name"] == "StoredName"
 

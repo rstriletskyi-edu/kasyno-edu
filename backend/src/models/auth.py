@@ -1,6 +1,17 @@
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+USERNAME_MIN_LENGTH = 3
+USERNAME_MAX_LENGTH = 20
+
+Username = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=USERNAME_MIN_LENGTH, max_length=USERNAME_MAX_LENGTH
+    ),
+]
 
 
 class AuthenticatedUser(BaseModel):
@@ -12,6 +23,12 @@ class AuthenticatedUser(BaseModel):
     email: str | None = None
     email_verified: bool = False
     display_name: str | None = Field(default=None, validation_alias="name")
+
+
+class RegisterRequest(BaseModel):
+    """Optional body of POST /auth/register. The username is stored as users/{uid}.display_name."""
+
+    username: Username | None = None
 
 
 class UserProfile(BaseModel):
