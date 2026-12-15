@@ -2,7 +2,7 @@ import { Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AiProviderSettings } from '../ai-provider-settings/ai-provider-settings';
 import { LocalStorageService } from '../../../services/local-storage.service';
-import { LearningSection } from '../../learning-section/learning-section';
+import { enableSilentSessionRecovery } from '../../../services/app-storage-keys';
 
 @Component({
   imports: [AiProviderSettings],
@@ -15,7 +15,7 @@ export class Settings {
   private readonly router = inject(Router);
 
   returnToFlashcards(): void {
-    LearningSection.enableSilentSessionRecovery();
+    enableSilentSessionRecovery();
     void this.router.navigate(['/home']);
   }
 }

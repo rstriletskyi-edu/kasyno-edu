@@ -1,5 +1,5 @@
+import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
 import { tap } from 'rxjs';
 import { catchError, of, throwError } from 'rxjs';
 
@@ -17,16 +17,29 @@ export interface CurrentUser {
 export class CurrentUserService {
   private readonly http = inject(HttpClient);
 
-  readonly credits = signal(0);
+  private readonly _user = signal<CurrentUser | null>(null);
+
+  readonly user = this._user.asReadonly();
+  readonly isSignedIn = computed(() => this._user() != null);
+  readonly credits = computed(() => this._user()?.profile.credits ?? 0);
 
   getMe() {
-    return this.http
-      .get<CurrentUser>(`${environment.apiUrl}/auth/me`)
-      .pipe(tap((user) => this.credits.set(user.profile.credits)));
+    return this.http.get<CurrentUser>(`${environment.apiUrl}/auth/me`).pipe(
+      tap({
+        next: (user) => this._user.set(user),
+        error: (error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 401) this.clearMe();
+        },
+      }),
+    );
   }
 
-  refreshCredits() {
-    this.getMe().subscribe({ error: () => undefined });
+  clearMe() {
+    this._user.set(null);
+  }
+
+  updateCredits(amount: number) {
+    this._user.update((u) => (u ? { ...u, profile: { ...u.profile, credits: amount } } : u));
   }
 
   /**

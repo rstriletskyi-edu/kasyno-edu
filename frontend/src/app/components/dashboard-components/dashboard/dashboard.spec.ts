@@ -106,18 +106,36 @@ describe('Dashboard', () => {
     environment.production = originalProduction;
   });
 
-  it('renders general info, transactions-history and cascades user() into user-stats', () => {
+  it('renders general info, transactions-history, user-stats and shows per-game stats after selecting from dropdown', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Learner');
     expect(text).toContain('250');
-    expect(text).toContain('verified-uid');
     expect(fixture.nativeElement.querySelector('transactions-history')).not.toBeNull();
     expect(getUserStats).toHaveBeenCalledTimes(1);
     expect(text).toContain('75.00');
     expect(text).toContain('66.67%');
-    expect(text).toContain('Ruletka');
-    expect(text).toContain('Sloty');
-    expect(text).toContain('Blackjack');
+    const toggle = fixture.nativeElement.querySelector('.dropdown-toggle') as HTMLButtonElement;
+    expect(toggle.textContent).toContain('Sloty');
+    expect(fixture.nativeElement.querySelector('.single-game-card')?.textContent).toContain('+30');
+    toggle.click();
+    fixture.detectChanges();
+
+    const options = Array.from(
+      fixture.nativeElement.querySelectorAll('.dropdown-item button'),
+    ) as HTMLButtonElement[];
+    expect(options.map((button) => button.textContent)).toEqual([
+      expect.stringContaining('Blackjack'),
+      expect.stringContaining('Ruletka'),
+      expect.stringContaining('Sloty'),
+    ]);
+
+    options[1].click();
+    fixture.detectChanges();
+
+    const gameCard = fixture.nativeElement.querySelector('.single-game-card') as HTMLElement;
+    expect(gameCard).not.toBeNull();
+    expect(toggle.textContent).toContain('Ruletka');
+    expect(gameCard.querySelector('.credits-negative')?.textContent).toContain('-10');
   });
 
   it('waits for user() emission before user-stats requests statistics', async () => {
@@ -224,7 +242,7 @@ describe('Dashboard', () => {
     expect(getIdToken).not.toHaveBeenCalled();
   });
 
-  it('navigates to /home and preserves saved flashcard state when clicking Powrót do fiszek', () => {
+  it('navigates to /home and preserves saved flashcard state when clicking Powrót do menu', () => {
     const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     sessionStorage.setItem(
       FLASHCARD_STATE_STORAGE_KEY,
