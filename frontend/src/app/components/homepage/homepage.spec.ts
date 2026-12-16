@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
+import { RESET_LEARNING_SESSION_EVENT } from '../../services/app-storage-keys';
 import { LeaderboardService } from '../../services/leaderboard.service';
-import { LeaderboardControlsService } from '../learning-section/leaderboard/leaderboard-controls.service';
+import { WorkspaceLayoutService } from '../workspace/workspace-layout.service';
 import { Homepage } from './homepage';
 
 function createEntries(count: number) {
@@ -17,6 +18,7 @@ function createEntries(count: number) {
 describe('Homepage', () => {
   let component: Homepage;
   let fixture: ComponentFixture<Homepage>;
+  let workspace: WorkspaceLayoutService;
 
   beforeEach(async () => {
     localStorage.clear();
@@ -47,6 +49,7 @@ describe('Homepage', () => {
       ],
     }).compileComponents();
 
+    workspace = TestBed.inject(WorkspaceLayoutService);
     fixture = TestBed.createComponent(Homepage);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -58,36 +61,39 @@ describe('Homepage', () => {
     sessionStorage.clear();
   });
 
-  it('should create', () => {
+  it('starts with a single empty panel and no page-level leaderboard bar', () => {
     expect(component).toBeTruthy();
+    expect(fixture.nativeElement.querySelectorAll('app-workspace-panel').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('[data-panel-selector-trigger]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.leaderboard-shared-bar')).toBeNull();
   });
 
-  it('renders single shared return button, page size selector and pagination for both leaderboards', async () => {
-    const leaderboardBtn = fixture.nativeElement.querySelector(
-      '.leaderboard-button',
-    ) as HTMLButtonElement;
-    leaderboardBtn.click();
+  it('renders pagination controls inside each ranking container instead of a shared page bar', async () => {
+    workspace.setPanelContent('panel-1', 'rating-questions');
+    workspace.addPanelAtSide('panel-1', 'right', 'rating-coins');
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('.return-button').length).toBe(1);
-    expect(fixture.nativeElement.querySelectorAll('#sharedLeaderboardPageSize').length).toBe(1);
-    expect(fixture.nativeElement.querySelectorAll('.pagination-buttons').length).toBe(1);
-
-    const controls = TestBed.inject(LeaderboardControlsService);
-    expect(controls.totalPages()).toBe(2);
-    expect(controls.currentPage()).toBe(1);
-
-    controls.nextPage();
-    fixture.detectChanges();
-    expect(controls.currentPage()).toBe(2);
-
-    const returnBtn = fixture.nativeElement.querySelector('.return-button') as HTMLButtonElement;
-    returnBtn.click();
-    fixture.detectChanges();
-
-    expect(component.isLeaderboardOpen()).toBe(false);
     expect(fixture.nativeElement.querySelector('.leaderboard-shared-bar')).toBeNull();
+    const footers = fixture.nativeElement.querySelectorAll(
+      '.leaderboard-container .leaderboard-footer',
+    );
+    expect(footers.length).toBe(2);
+    expect(fixture.nativeElement.querySelector('#questionsLeaderboardPageSize')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('#coinsLeaderboardPageSize')).toBeTruthy();
+  });
+
+  it('resets the workspace to a single blank panel on reset-learning-session event', () => {
+    workspace.setPanelContent('panel-1', 'rating-coins');
+    workspace.addPanelAtSide('panel-1', 'right', 'learning-browser');
+    fixture.detectChanges();
+    expect(workspace.leafCount()).toBe(2);
+
+    window.dispatchEvent(new Event(RESET_LEARNING_SESSION_EVENT));
+    fixture.detectChanges();
+
+    expect(workspace.leafCount()).toBe(1);
+    expect(workspace.root()).toEqual({ kind: 'leaf', id: 'panel-1', content: 'empty' });
   });
 });

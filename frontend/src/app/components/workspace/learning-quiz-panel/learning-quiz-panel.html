@@ -1,0 +1,23 @@
+@if (sessionId(); as activeSessionId) {
+  <display-cards
+    [sessionId]="activeSessionId"
+    [allowBrowse]="false"
+    (returnToMenuEvent)="closeRequested.emit()"
+  />
+} @else if (loading()) {
+  <div class="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
+    Rozpoczynanie sesji nauki...
+  </div>
+} @else if (error()) {
+  <div class="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+    <div
+      class="max-w-md rounded-lg border border-destructive/40 bg-destructive/15 px-4 py-3 text-sm text-foreground"
+      role="alert"
+    >
+      {{ errorMessage() }}
+    </div>
+    <button hlmBtn type="button" variant="outline" (click)="startNewSession()">
+      Spróbuj ponownie
+    </button>
+  </div>
+}

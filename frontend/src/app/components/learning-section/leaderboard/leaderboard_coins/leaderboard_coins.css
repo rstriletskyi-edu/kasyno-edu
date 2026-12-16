@@ -117,6 +117,79 @@
   cursor: pointer;
 }
 
+.leaderboard-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  font-size: 0.88rem;
+}
+
+.leaderboard-updated {
+  color: #cbd5e1;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pagination-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.pagination-buttons span {
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.pagination-buttons button {
+  padding: 6px 12px;
+  background: #7548c8;
+  border: 1px solid #9167e0;
+  border-radius: 7px;
+  color: #fff;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.pagination-buttons button:hover:not(:disabled) {
+  background: #9065dc;
+}
+
+.pagination-buttons button:disabled {
+  background: #302d3d;
+  border-color: #49445c;
+  color: #777383;
+  cursor: not-allowed;
+}
+
+.leaderboard-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.leaderboard-controls select {
+  padding: 6px 10px;
+  background: #292735;
+  border: 1px solid #49445c;
+  border-radius: 6px;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+}
+
 @media (max-width: 900px) {
   .leaderboard-table-wrapper {
     overflow-y: visible;

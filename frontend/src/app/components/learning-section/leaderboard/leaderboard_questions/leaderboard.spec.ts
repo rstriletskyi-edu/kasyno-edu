@@ -70,4 +70,39 @@ describe('Leaderboard_Questions', () => {
     expect(component.loading()).toBe(false);
     expect(component.error()).toContain('Nie udało się pobrać rankingu fiszek');
   });
+
+  it('renders pagination footer inside leaderboard-container and paginates locally', async () => {
+    const entries = Array.from({ length: 25 }, (_, i) => ({
+      rank: i + 1,
+      display_name: `Gracz ${i + 1}`,
+      value: 100 - i,
+      is_current_user: false,
+    }));
+    leaderboardServiceMock.getQuestionsLeaderboard.mockReturnValueOnce(
+      of({
+        category: 'questions',
+        entries,
+        current_user: null,
+        updated_at: '2026-01-01T00:00:00Z',
+      }),
+    );
+
+    const pagedFixture = TestBed.createComponent(Leaderboard_Questions);
+    const pagedComponent = pagedFixture.componentInstance;
+    await pagedFixture.whenStable();
+    pagedFixture.detectChanges();
+
+    const footer = pagedFixture.nativeElement.querySelector(
+      '.leaderboard-container .leaderboard-footer',
+    );
+    expect(footer).toBeTruthy();
+    expect(pagedComponent.totalPages()).toBe(2);
+    expect(pagedComponent.currentPage()).toBe(1);
+    expect(pagedComponent.leaderboard().length).toBe(20);
+
+    pagedComponent.nextPage();
+    pagedFixture.detectChanges();
+    expect(pagedComponent.currentPage()).toBe(2);
+    expect(pagedComponent.leaderboard().length).toBe(5);
+  });
 });

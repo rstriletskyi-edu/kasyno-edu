@@ -48,4 +48,45 @@
       </table>
     }
   </div>
+
+  <div class="leaderboard-footer">
+    @if (updatedAt(); as updated) {
+      <span class="leaderboard-updated">
+        Ostatnia aktualizacja: {{ updated | date: 'dd.MM.yyyy HH:mm' }}
+      </span>
+    }
+
+    <div class="pagination-buttons">
+      <button
+        type="button"
+        (click)="previousPage()"
+        [disabled]="currentPage() <= 1 || loading()"
+      >
+        Poprzednia
+      </button>
+
+      <span>Strona {{ currentPage() }} z {{ totalPages() }}</span>
+
+      <button
+        type="button"
+        (click)="nextPage()"
+        [disabled]="currentPage() >= totalPages() || loading()"
+      >
+        Następna
+      </button>
+    </div>
+
+    <div class="leaderboard-controls">
+      <label for="questionsLeaderboardPageSize">Wyników na stronie:</label>
+      <select
+        id="questionsLeaderboardPageSize"
+        [value]="pageSize()"
+        (change)="changePageSize(+$any($event.target).value)"
+      >
+        <option [value]="20">20</option>
+        <option [value]="50">50</option>
+        <option [value]="100">100</option>
+      </select>
+    </div>
+  </div>
 </div>

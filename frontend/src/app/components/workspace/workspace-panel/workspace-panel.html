@@ -1,0 +1,346 @@
+<section
+  class="relative flex flex-1 h-full w-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-sm"
+  [attr.data-panel-node-id]="panel().id"
+  [attr.data-panel-content]="panel().content"
+>
+  @if (!workspace.isResizing()) {
+    <!-- Top edge add trigger -->
+    <div
+      class="group/edge-top pointer-events-auto absolute top-0 right-12 left-12 z-20 flex h-5 items-start justify-center"
+    >
+      <div
+        class="pointer-events-none absolute top-0 right-0 left-0 h-0.5 rounded-full bg-primary/70 opacity-0 transition-opacity group-hover/edge-top:opacity-100 group-focus-within/edge-top:opacity-100"
+      ></div>
+      <button
+        hlmBtn
+        type="button"
+        variant="default"
+        size="icon-xs"
+        class="mt-1 rounded-full opacity-0 shadow-md transition-opacity group-hover/edge-top:opacity-100 group-focus-within/edge-top:opacity-100 focus-visible:opacity-100"
+        data-add-side="top"
+        aria-label="Dodaj panel powyżej"
+        title="Dodaj panel powyżej"
+        (click)="addPanel('top')"
+      >
+        <ng-icon name="lucidePlus" class="size-3.5" />
+      </button>
+    </div>
+
+    <!-- Bottom edge add trigger -->
+    <div
+      class="group/edge-bottom pointer-events-auto absolute right-12 bottom-0 left-12 z-20 flex h-5 items-end justify-center"
+    >
+      <div
+        class="pointer-events-none absolute right-0 bottom-0 left-0 h-0.5 rounded-full bg-primary/70 opacity-0 transition-opacity group-hover/edge-bottom:opacity-100 group-focus-within/edge-bottom:opacity-100"
+      ></div>
+      <button
+        hlmBtn
+        type="button"
+        variant="default"
+        size="icon-xs"
+        class="mb-1 rounded-full opacity-0 shadow-md transition-opacity group-hover/edge-bottom:opacity-100 group-focus-within/edge-bottom:opacity-100 focus-visible:opacity-100"
+        data-add-side="bottom"
+        aria-label="Dodaj panel poniżej"
+        title="Dodaj panel poniżej"
+        (click)="addPanel('bottom')"
+      >
+        <ng-icon name="lucidePlus" class="size-3.5" />
+      </button>
+    </div>
+
+    <!-- Left edge add trigger -->
+    <div
+      class="group/edge-left pointer-events-auto absolute top-12 bottom-12 left-0 z-20 flex w-5 items-center justify-start"
+    >
+      <div
+        class="pointer-events-none absolute top-0 bottom-0 left-0 w-0.5 rounded-full bg-primary/70 opacity-0 transition-opacity group-hover/edge-left:opacity-100 group-focus-within/edge-left:opacity-100"
+      ></div>
+      <button
+        hlmBtn
+        type="button"
+        variant="default"
+        size="icon-xs"
+        class="ms-1 rounded-full opacity-0 shadow-md transition-opacity group-hover/edge-left:opacity-100 group-focus-within/edge-left:opacity-100 focus-visible:opacity-100"
+        data-add-side="left"
+        aria-label="Dodaj panel po lewej"
+        title="Dodaj panel po lewej"
+        (click)="addPanel('left')"
+      >
+        <ng-icon name="lucidePlus" class="size-3.5" />
+      </button>
+    </div>
+
+    <!-- Right edge add trigger -->
+    <div
+      class="group/edge-right pointer-events-auto absolute top-12 right-0 bottom-12 z-20 flex w-5 items-center justify-end"
+    >
+      <div
+        class="pointer-events-none absolute top-0 right-0 bottom-0 w-0.5 rounded-full bg-primary/70 opacity-0 transition-opacity group-hover/edge-right:opacity-100 group-focus-within/edge-right:opacity-100"
+      ></div>
+      <button
+        hlmBtn
+        type="button"
+        variant="default"
+        size="icon-xs"
+        class="me-1 rounded-full opacity-0 shadow-md transition-opacity group-hover/edge-right:opacity-100 group-focus-within/edge-right:opacity-100 focus-visible:opacity-100"
+        data-add-side="right"
+        aria-label="Dodaj panel po prawej"
+        title="Dodaj panel po prawej"
+        (click)="addPanel('right')"
+      >
+        <ng-icon name="lucidePlus" class="size-3.5" />
+      </button>
+    </div>
+  }
+
+  @if (panel().content === 'empty') {
+    @if (canClose()) {
+      <button
+        hlmBtn
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        class="absolute top-2 right-2 z-30 text-muted-foreground hover:text-foreground"
+        data-panel-close
+        aria-label="Zamknij panel"
+        title="Zamknij panel"
+        (click)="requestClose()"
+      >
+        <ng-icon name="lucideX" class="size-4" />
+      </button>
+    }
+
+    <div class="flex flex-1 items-center justify-center p-6">
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        size="lg"
+        class="gap-2 px-5"
+        data-panel-selector-trigger
+        [hlmDropdownMenuTrigger]="panelMenu"
+        align="center"
+      >
+        <ng-icon name="lucideLayoutGrid" class="size-4" />
+        <span>Wybierz panel</span>
+        <ng-icon name="lucideChevronDown" class="size-4 text-muted-foreground" />
+      </button>
+    </div>
+  } @else {
+    <header
+      class="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-secondary/40 px-3 py-1.5"
+    >
+      <div class="flex min-w-0 items-center gap-2">
+        @if (panelMeta(); as meta) {
+          <ng-icon [name]="meta.icon" class="size-4 shrink-0 text-primary" />
+          <span class="truncate text-sm font-semibold text-foreground">{{ meta.label }}</span>
+        }
+      </div>
+
+      @if (canClose()) {
+        <button
+          hlmBtn
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          class="shrink-0 text-muted-foreground hover:text-foreground"
+          data-panel-close
+          aria-label="Zamknij panel"
+          title="Zamknij panel"
+          (click)="requestClose()"
+        >
+          <ng-icon name="lucideX" class="size-4" />
+        </button>
+      }
+    </header>
+
+    <div class="flex min-h-0 flex-1 flex-col overflow-auto p-3">
+      @switch (panel().content) {
+        @case ('game-blackjack') {
+          @if (gameLoading()) {
+            <div class="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
+              Sprawdzanie sesji gracza...
+            </div>
+          } @else if (gameError()) {
+            <div class="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+              <div
+                class="max-w-md rounded-lg border border-destructive/40 bg-destructive/15 px-4 py-3 text-sm text-foreground"
+                role="alert"
+              >
+                {{ gameError() }}
+              </div>
+              <button hlmBtn type="button" variant="outline" (click)="verifyGameAccess()">
+                Spróbuj ponownie
+              </button>
+            </div>
+          } @else if (gameAuthorized()) {
+            <game-window [selectedGame]="activeGameType()" />
+          }
+        }
+        @case ('game-roulette') {
+          @if (gameLoading()) {
+            <div class="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
+              Sprawdzanie sesji gracza...
+            </div>
+          } @else if (gameError()) {
+            <div class="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+              <div
+                class="max-w-md rounded-lg border border-destructive/40 bg-destructive/15 px-4 py-3 text-sm text-foreground"
+                role="alert"
+              >
+                {{ gameError() }}
+              </div>
+              <button hlmBtn type="button" variant="outline" (click)="verifyGameAccess()">
+                Spróbuj ponownie
+              </button>
+            </div>
+          } @else if (gameAuthorized()) {
+            <game-window [selectedGame]="activeGameType()" />
+          }
+        }
+        @case ('game-slots') {
+          @if (gameLoading()) {
+            <div class="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
+              Sprawdzanie sesji gracza...
+            </div>
+          } @else if (gameError()) {
+            <div class="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+              <div
+                class="max-w-md rounded-lg border border-destructive/40 bg-destructive/15 px-4 py-3 text-sm text-foreground"
+                role="alert"
+              >
+                {{ gameError() }}
+              </div>
+              <button hlmBtn type="button" variant="outline" (click)="verifyGameAccess()">
+                Spróbuj ponownie
+              </button>
+            </div>
+          } @else if (gameAuthorized()) {
+            <game-window [selectedGame]="activeGameType()" />
+          }
+        }
+        @case ('learning-quiz') {
+          <app-learning-quiz-panel (closeRequested)="requestClose()" />
+        }
+        @case ('learning-browser') {
+          <flashcard-browser (returnToMenuEvent)="requestClose()" />
+        }
+        @case ('rating-coins') {
+          <leaderboard-coins (returnToMenuEvent)="requestClose()" />
+        }
+        @case ('rating-questions') {
+          <leaderboard-questions (returnToMenuEvent)="requestClose()" />
+        }
+      }
+    </div>
+  }
+</section>
+
+<ng-template #panelMenu>
+  <hlm-dropdown-menu class="w-48">
+    <hlm-dropdown-menu-group>
+      <button
+        hlmDropdownMenuItem
+        type="button"
+        side="right"
+        align="start"
+        [hlmDropdownMenuSubTrigger]="gamesMenu"
+      >
+        <ng-icon [name]="categories[0].icon" class="size-4" />
+        <span>{{ categories[0].label }}</span>
+        <hlm-dropdown-menu-item-sub-indicator />
+      </button>
+
+      <button
+        hlmDropdownMenuItem
+        type="button"
+        side="right"
+        align="start"
+        [hlmDropdownMenuSubTrigger]="learningMenu"
+      >
+        <ng-icon [name]="categories[1].icon" class="size-4" />
+        <span>{{ categories[1].label }}</span>
+        <hlm-dropdown-menu-item-sub-indicator />
+      </button>
+
+      <button
+        hlmDropdownMenuItem
+        type="button"
+        side="right"
+        align="start"
+        [hlmDropdownMenuSubTrigger]="ratingMenu"
+      >
+        <ng-icon [name]="categories[2].icon" class="size-4" />
+        <span>{{ categories[2].label }}</span>
+        <hlm-dropdown-menu-item-sub-indicator />
+      </button>
+    </hlm-dropdown-menu-group>
+  </hlm-dropdown-menu>
+</ng-template>
+
+<ng-template #gamesMenu>
+  <hlm-dropdown-menu-sub class="w-52">
+    @for (option of categories[0].options; track option.type) {
+      <button
+        hlmDropdownMenuItem
+        type="button"
+        [disabled]="workspace.isContentTypeDisabled(option.type)"
+        (triggered)="selectContent(option.type)"
+      >
+        <span class="flex-1 text-left">{{ option.label }}</span>
+        @if (workspace.isContentTypeOpen(option.type)) {
+          <ng-icon name="lucideCheck" class="size-3.5 text-muted-foreground" />
+        } @else if (workspace.isContentTypeDisabled(option.type)) {
+          <ng-icon name="lucideLock" class="size-3.5 text-muted-foreground" />
+        }
+      </button>
+    }
+  </hlm-dropdown-menu-sub>
+</ng-template>
+
+<ng-template #learningMenu>
+  <hlm-dropdown-menu-sub class="w-52">
+    @for (option of categories[1].options; track option.type) {
+      <button
+        hlmDropdownMenuItem
+        type="button"
+        [disabled]="workspace.isContentTypeDisabled(option.type)"
+        [attr.title]="
+          workspace.isContentTypeDisabled(option.type) && !workspace.isContentTypeOpen(option.type)
+            ? option.type === 'learning-browser'
+              ? 'Niedostępne podczas aktywnej sesji nauki'
+              : 'Niedostępne podczas przeglądania pytań'
+            : null
+        "
+        (triggered)="selectContent(option.type)"
+      >
+        <span class="flex-1 text-left">{{ option.label }}</span>
+        @if (workspace.isContentTypeOpen(option.type)) {
+          <ng-icon name="lucideCheck" class="size-3.5 text-muted-foreground" />
+        } @else if (workspace.isContentTypeDisabled(option.type)) {
+          <ng-icon name="lucideLock" class="size-3.5 text-muted-foreground" />
+        }
+      </button>
+    }
+  </hlm-dropdown-menu-sub>
+</ng-template>
+
+<ng-template #ratingMenu>
+  <hlm-dropdown-menu-sub class="w-52">
+    @for (option of categories[2].options; track option.type) {
+      <button
+        hlmDropdownMenuItem
+        type="button"
+        [disabled]="workspace.isContentTypeDisabled(option.type)"
+        (triggered)="selectContent(option.type)"
+      >
+        <span class="flex-1 text-left">{{ option.label }}</span>
+        @if (workspace.isContentTypeOpen(option.type)) {
+          <ng-icon name="lucideCheck" class="size-3.5 text-muted-foreground" />
+        } @else if (workspace.isContentTypeDisabled(option.type)) {
+          <ng-icon name="lucideLock" class="size-3.5 text-muted-foreground" />
+        }
+      </button>
+    }
+  </hlm-dropdown-menu-sub>
+</ng-template>

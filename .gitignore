@@ -29,6 +29,7 @@ yarn-error.log
 
 # Miscellaneous
 /frontend/.angular/cache
+.nx/
 .sass-cache/
 /frontend/connect.lock
 /frontend/coverage
