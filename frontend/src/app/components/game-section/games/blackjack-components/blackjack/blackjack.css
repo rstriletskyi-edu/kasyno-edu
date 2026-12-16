@@ -7,7 +7,12 @@
 }
 
 .blackjack-table {
+  --felt: #123b2b;
+  --felt-highlight: #1d5a40;
+  --gold: #e2bd72;
+  --muted: #c1d5c7;
   position: relative;
+  isolation: isolate;
   box-sizing: border-box;
   flex: 1;
   width: 100%;
@@ -16,10 +21,40 @@
   flex-direction: column;
   gap: 22px;
   padding: 28px;
-  border: 1px solid #bfd2c4;
+  overflow: hidden;
+  border: 1px solid rgb(226 189 114 / 38%);
   border-radius: 12px;
-  background: radial-gradient(circle at 50% 55%, rgb(56 109 80 / 32%), transparent 45%), #153d2d;
+  background:
+    radial-gradient(ellipse at 50% 48%, rgb(53 126 86 / 42%), transparent 56%),
+    radial-gradient(ellipse at 50% 120%, rgb(5 23 16 / 85%), transparent 70%), var(--felt);
   color: #f7faf7;
+  box-shadow:
+    inset 0 0 70px rgb(3 18 12 / 38%),
+    0 18px 42px rgb(7 20 13 / 22%);
+  animation: table-enter 420ms ease-out both;
+}
+
+.blackjack-table::before {
+  position: absolute;
+  z-index: -1;
+  inset: 12px;
+  border: 1px solid rgb(233 222 181 / 12%);
+  border-radius: 8px;
+  content: '';
+  pointer-events: none;
+}
+
+.blackjack-table::after {
+  position: absolute;
+  z-index: -1;
+  top: -50%;
+  left: -40%;
+  width: 80%;
+  height: 200%;
+  background: linear-gradient(110deg, transparent 38%, rgb(255 255 255 / 3%), transparent 62%);
+  content: '';
+  pointer-events: none;
+  animation: felt-shimmer 12s ease-in-out infinite alternate;
 }
 
 .table-header,
@@ -49,6 +84,7 @@
 .table-header h2 {
   margin-top: 4px;
   font-size: 26px;
+  letter-spacing: -0.035em;
 }
 
 .balance {
@@ -64,6 +100,8 @@
 
 .balance strong {
   font-size: 18px;
+  color: #fff3d4;
+  font-variant-numeric: tabular-nums;
 }
 
 .table-error {
@@ -80,11 +118,26 @@
   display: grid;
   grid-template-columns: 1fr minmax(140px, 0.4fr) 1fr;
   align-items: center;
-  gap: 24px;
+  gap: 18px;
+  padding: 14px 0;
 }
 
 .hand {
   min-width: 0;
+  padding: 18px 16px;
+  border: 1px solid rgb(221 236 225 / 13%);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgb(255 255 255 / 5%), rgb(4 24 15 / 12%));
+  box-shadow: inset 0 1px rgb(255 255 255 / 4%);
+  transition:
+    border-color 220ms ease,
+    background-color 220ms ease,
+    transform 220ms ease;
+}
+
+.hand:hover {
+  transform: translateY(-2px);
+  border-color: rgb(226 189 114 / 35%);
 }
 
 .hand-heading {
@@ -99,6 +152,7 @@
 .hand-heading span {
   font-size: 15px;
   color: #bdd1c2;
+  font-variant-numeric: tabular-nums;
 }
 
 .cards {
@@ -106,23 +160,56 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  perspective: 700px;
 }
 
 .card {
-  width: 88px;
-  height: 126px;
+  position: relative;
+  width: 78px;
+  height: 112px;
   box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  border: 1px solid #bcc6bd;
+  flex: 0 0 auto;
+  border: 1px solid #e8e2d4;
   border-radius: 8px;
-  background: #fffdf8;
-  color: #182018;
+  background: linear-gradient(135deg, rgb(255 255 255 / 88%), transparent 45%), #fffdf8;
+  color: #202821;
+  box-shadow:
+    0 9px 16px rgb(3 16 10 / 28%),
+    inset 0 0 0 3px rgb(255 255 255 / 75%);
+  transform-origin: 50% 100%;
+  animation: card-deal 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.card:hover {
+  z-index: 1;
+  transform: translateY(-5px) rotate(0deg) !important;
+  box-shadow:
+    0 14px 20px rgb(3 16 10 / 32%),
+    inset 0 0 0 3px rgb(255 255 255 / 75%);
+}
+
+.card-corner {
+  position: absolute;
+  top: 8px;
+  left: 9px;
+  display: grid;
+  gap: 1px;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 32px;
+  font-size: 16px;
   font-weight: 700;
-  box-shadow: 0 10px 20px rgb(8 24 16 / 26%);
+  line-height: 0.95;
+}
+
+.card-center-suit {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  font-size: 40px;
+  line-height: 1;
 }
 
 .card.red {
@@ -130,8 +217,26 @@
 }
 
 .hidden-card {
-  background: repeating-linear-gradient(45deg, #315c43 0 7px, #274f39 7px 14px);
-  border-color: #91a99a;
+  overflow: hidden;
+  border-color: #d0b779;
+  background:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 9%) 0 2px, transparent 2px 7px),
+    linear-gradient(145deg, #286748, #153d2d);
+  box-shadow:
+    0 9px 16px rgb(3 16 10 / 28%),
+    inset 0 0 0 4px rgb(19 60 43 / 70%),
+    inset 0 0 0 5px rgb(226 189 114 / 45%);
+}
+
+.hidden-card::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgb(244 221 160 / 85%);
+  content: '✦';
+  font-size: 28px;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 35%);
 }
 
 .table-center {
@@ -144,7 +249,8 @@
 .round-result {
   border: 1px solid rgb(220 233 223 / 25%);
   border-radius: 8px;
-  background: rgb(9 31 21 / 42%);
+  background: rgb(9 31 21 / 58%);
+  box-shadow: 0 8px 18px rgb(3 16 10 / 12%);
 }
 
 .round-status {
@@ -152,6 +258,7 @@
   font-size: 16px;
   font-weight: 600;
   color: #dce9df;
+  animation: status-breathe 2.8s ease-in-out infinite;
 }
 
 .round-result {
@@ -159,10 +266,14 @@
   display: grid;
   gap: 6px;
   padding: 16px;
+  border-color: rgb(226 189 114 / 45%);
+  background: linear-gradient(145deg, rgb(47 73 47 / 92%), rgb(9 31 21 / 92%));
+  animation: result-reveal 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .round-result strong {
   font-size: 20px;
+  color: #fff0c8;
 }
 
 .round-result span,
@@ -198,6 +309,8 @@
 }
 
 .action-button {
+  position: relative;
+  overflow: hidden;
   min-width: 104px;
   min-height: 46px;
   padding: 0 18px;
@@ -209,11 +322,26 @@
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 4px 10px rgb(0 0 0 / 12%);
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.action-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 14px rgb(0 0 0 / 20%);
+}
+
+.action-button:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
 }
 
 .action-button.primary {
-  background: #c99b45;
-  border-color: #ddb96f;
+  background: linear-gradient(145deg, #e1bd70, #c18b32);
+  border-color: #f0d18a;
   color: #1d251f;
 }
 
@@ -255,6 +383,7 @@
   place-items: center;
   padding: 20px;
   background: rgb(7 20 13 / 72%);
+  animation: backdrop-enter 180ms ease-out both;
 }
 
 .exit-dialog {
@@ -266,6 +395,7 @@
   color: #f7faf7;
   padding: 22px;
   box-shadow: 0 18px 50px rgb(0 0 0 / 35%);
+  animation: dialog-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .exit-dialog h2 {
@@ -291,12 +421,21 @@
     padding: 16px;
   }
 
+  .table-header h2 {
+    font-size: 22px;
+  }
+
   .table-content {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
 
   .table-center {
     order: -1;
+  }
+
+  .hand {
+    padding: 14px;
   }
 
   .cards {
@@ -304,9 +443,12 @@
   }
 
   .card {
-    width: 62px;
-    height: 90px;
-    font-size: 24px;
+    width: 64px;
+    height: 92px;
+  }
+
+  .card-center-suit {
+    font-size: 32px;
   }
 
   .table-controls {
@@ -323,5 +465,101 @@
 
   .action-button {
     flex: 1;
+  }
+
+  .exit-dialog-actions {
+    flex-direction: column-reverse;
+  }
+}
+
+@keyframes table-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes felt-shimmer {
+  from {
+    transform: translateX(-8%);
+  }
+  to {
+    transform: translateX(90%);
+  }
+}
+
+@keyframes card-deal {
+  from {
+    opacity: 0;
+    transform: translateY(-22px) rotateX(28deg) rotate(-8deg) scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotateX(0) rotate(0) scale(1);
+  }
+}
+
+.cards .card:nth-child(2) {
+  animation-delay: 70ms;
+}
+
+.cards .card:nth-child(3) {
+  animation-delay: 140ms;
+}
+
+.cards .card:nth-child(4) {
+  animation-delay: 210ms;
+}
+
+@keyframes status-breathe {
+  50% {
+    border-color: rgb(226 189 114 / 45%);
+    box-shadow: 0 0 18px rgb(226 189 114 / 10%);
+  }
+}
+
+@keyframes result-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes backdrop-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
