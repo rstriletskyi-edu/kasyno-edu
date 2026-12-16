@@ -15,19 +15,29 @@
   }
 
   <div class="table-content">
-    <section class="hand" aria-label="Karty krupiera">
+    <section class="hand dealer-hand" aria-label="Karty krupiera">
       <div class="hand-heading">
         <h3>Krupier</h3>
         @if (dealerCards.length) {
           <span>{{ dealerValue }} pkt</span>
         }
       </div>
-      <div class="cards">
+      <div class="cards" role="list">
         @for (card of dealerCards; track $index) {
-          <div class="card" [class.red]="cardIsRed(card)">{{ cardSymbol(card) }}</div>
+          <div
+            class="card"
+            [class.red]="cardIsRed(card)"
+            [attr.aria-label]="cardSymbol(card)"
+            role="listitem"
+          >
+            <span class="card-corner" aria-hidden="true">
+              {{ card.rank }}{{ cardSuitSymbol(card) }}
+            </span>
+            <span class="card-center-suit" aria-hidden="true">{{ cardSuitSymbol(card) }}</span>
+          </div>
         }
         @for (_ of hiddenCards(); track $index) {
-          <div class="card hidden-card" aria-label="Zakryta karta"></div>
+          <div class="card hidden-card" aria-label="Zakryta karta" role="listitem"></div>
         }
       </div>
     </section>
@@ -49,16 +59,26 @@
       }
     </div>
 
-    <section class="hand" aria-label="Twoje karty">
+    <section class="hand player-hand" aria-label="Twoje karty">
       <div class="hand-heading">
         <h3>Ty</h3>
         @if (playerCards.length) {
           <span>{{ playerValue }} pkt{{ playerIsSoft ? ' · soft' : '' }}</span>
         }
       </div>
-      <div class="cards">
+      <div class="cards" role="list">
         @for (card of playerCards; track $index) {
-          <div class="card" [class.red]="cardIsRed(card)">{{ cardSymbol(card) }}</div>
+          <div
+            class="card"
+            [class.red]="cardIsRed(card)"
+            [attr.aria-label]="cardSymbol(card)"
+            role="listitem"
+          >
+            <span class="card-corner" aria-hidden="true">
+              {{ card.rank }}{{ cardSuitSymbol(card) }}
+            </span>
+            <span class="card-center-suit" aria-hidden="true">{{ cardSuitSymbol(card) }}</span>
+          </div>
         }
       </div>
     </section>
