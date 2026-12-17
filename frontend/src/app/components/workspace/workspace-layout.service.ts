@@ -113,7 +113,8 @@ export class WorkspaceLayoutService {
       const conflict = conflictingContentType(content);
       const existingConflict = this.leaves().find(
         (leaf) =>
-          leaf.id !== panelId && (leaf.content === content || (conflict !== null && leaf.content === conflict)),
+          leaf.id !== panelId &&
+          (leaf.content === content || (conflict !== null && leaf.content === conflict)),
       );
       if (existingConflict) {
         return false;
@@ -151,7 +152,13 @@ export class WorkspaceLayoutService {
       content: initialContent,
     };
 
-    const result = this.insertRelativeToTarget(this.root(), targetPanelId, direction, insertBefore, newLeaf);
+    const result = this.insertRelativeToTarget(
+      this.root(),
+      targetPanelId,
+      direction,
+      insertBefore,
+      newLeaf,
+    );
     if (!result.inserted) {
       return null;
     }
@@ -443,7 +450,10 @@ export class WorkspaceLayoutService {
         : 'empty';
       if (content !== 'empty') {
         const conflict = conflictingContentType(content);
-        if (seenContentTypes.has(content) || (conflict !== null && seenContentTypes.has(conflict))) {
+        if (
+          seenContentTypes.has(content) ||
+          (conflict !== null && seenContentTypes.has(conflict))
+        ) {
           content = 'empty';
         } else {
           seenContentTypes.add(content);
@@ -473,7 +483,9 @@ export class WorkspaceLayoutService {
         if (sanitizedChild) {
           children.push(sanitizedChild);
           const rawSize = rawSizes[index];
-          sizes.push(typeof rawSize === 'number' && Number.isFinite(rawSize) && rawSize > 0 ? rawSize : 1);
+          sizes.push(
+            typeof rawSize === 'number' && Number.isFinite(rawSize) && rawSize > 0 ? rawSize : 1,
+          );
         }
       });
 

@@ -12,7 +12,9 @@ import { WorkspaceNode } from '../workspace-node/workspace-node';
 
 @Component({
   imports: [WorkspaceNode],
-  template: `<div class="h-[600px] w-[800px]"><app-workspace-node [node]="workspace.root()" /></div>`,
+  template: `<div class="h-[600px] w-[800px]">
+    <app-workspace-node [node]="workspace.root()" />
+  </div>`,
 })
 class WorkspaceTestHost {
   readonly workspace = TestBed.inject(WorkspaceLayoutService);
@@ -82,12 +84,16 @@ describe('WorkspacePanel', () => {
         {
           provide: LeaderboardService,
           useValue: {
-            getCreditsLeaderboard: vi.fn().mockReturnValue(
-              of({ entries: [], current_user: null, updated_at: '2026-01-01T00:00:00Z' }),
-            ),
-            getQuestionsLeaderboard: vi.fn().mockReturnValue(
-              of({ entries: [], current_user: null, updated_at: '2026-01-01T00:00:00Z' }),
-            ),
+            getCreditsLeaderboard: vi
+              .fn()
+              .mockReturnValue(
+                of({ entries: [], current_user: null, updated_at: '2026-01-01T00:00:00Z' }),
+              ),
+            getQuestionsLeaderboard: vi
+              .fn()
+              .mockReturnValue(
+                of({ entries: [], current_user: null, updated_at: '2026-01-01T00:00:00Z' }),
+              ),
           },
         },
       ],

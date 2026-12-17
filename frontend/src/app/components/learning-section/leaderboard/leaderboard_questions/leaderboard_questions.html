@@ -57,11 +57,7 @@
     }
 
     <div class="pagination-buttons">
-      <button
-        type="button"
-        (click)="previousPage()"
-        [disabled]="currentPage() <= 1 || loading()"
-      >
+      <button type="button" (click)="previousPage()" [disabled]="currentPage() <= 1 || loading()">
         Poprzednia
       </button>
 
