@@ -35,3 +35,16 @@ Object.defineProperty(globalThis, 'sessionStorage', {
   configurable: true,
   value: new MemoryStorage(),
 });
+
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  class MockResizeObserver {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+
+  Object.defineProperty(globalThis, 'ResizeObserver', {
+    configurable: true,
+    value: MockResizeObserver,
+  });
+}

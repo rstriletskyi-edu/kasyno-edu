@@ -1,5 +1,8 @@
 import { Component, effect, inject, input, viewChild } from '@angular/core';
-import { BlackjackExitService } from '../../../services/blackjack-exit.service';
+import {
+  BlackjackExitCallback,
+  BlackjackExitService,
+} from '../../../services/blackjack-exit.service';
 import { Blackjack } from '../games/blackjack-components/blackjack/blackjack';
 import { Roulette } from '../games/roulette-components/roulette/roulette';
 import { Slots } from '../games/slots-components/slots/slots';
@@ -18,19 +21,21 @@ export class GameWindow {
   private readonly exitService = inject(BlackjackExitService);
 
   constructor() {
-    effect(() => {
+    effect((onCleanup) => {
       const selected = this.selectedGame();
       if (selected !== 'blackjack') {
-        this.exitService.clear();
         return;
       }
 
       const component = this.blackjack();
-      if (component) {
-        this.exitService.register((onExited, onStayed) =>
-          component.requestExit(onExited, onStayed),
-        );
+      if (!component) {
+        return;
       }
+
+      const callback: BlackjackExitCallback = (onExited, onStayed) =>
+        component.requestExit(onExited, onStayed);
+      this.exitService.register(callback);
+      onCleanup(() => this.exitService.clear(callback));
     });
   }
 

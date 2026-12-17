@@ -56,6 +56,7 @@ export class DisplayCards implements OnInit {
 
   readonly maxAnswerLength = MAX_ANSWER_LENGTH;
   readonly sessionId = input<string | null>(null);
+  readonly allowBrowse = input<boolean>(true);
   returnToMenuEvent = output<void>();
 
   readonly isFlipped = signal(false);

@@ -23,6 +23,7 @@ import {
   LEADERBOARD_STATE_STORAGE_KEY,
   LEARNING_VIEW_STORAGE_KEY,
   RESET_LEARNING_SESSION_EVENT,
+  WORKSPACE_LAYOUT_STORAGE_KEY,
   clearInAppSessionFlag,
 } from '../../services/app-storage-keys';
 
@@ -102,6 +103,7 @@ export class NavBar implements OnInit {
     this.localStorageService.removeItem(GAME_SECTION_STATE_STORAGE_KEY);
     this.localStorageService.removeItem(BLACKJACK_ACTIVE_GAME_STORAGE_KEY);
     this.localStorageService.removeItem(LEADERBOARD_STATE_STORAGE_KEY);
+    this.localStorageService.removeItem(WORKSPACE_LAYOUT_STORAGE_KEY);
   }
 
   navigateWithExit(event: Event, path: string): void {

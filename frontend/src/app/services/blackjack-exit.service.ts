@@ -1,16 +1,19 @@
 import { Injectable } from '@angular/core';
 
+export type BlackjackExitCallback = (onExited: () => void, onStayed?: () => void) => boolean;
+
 @Injectable({ providedIn: 'root' })
 export class BlackjackExitService {
-  private requestExitCallback: ((onExited: () => void, onStayed?: () => void) => boolean) | null =
-    null;
+  private requestExitCallback: BlackjackExitCallback | null = null;
 
-  register(requestExit: (onExited: () => void, onStayed?: () => void) => boolean): void {
+  register(requestExit: BlackjackExitCallback): void {
     this.requestExitCallback = requestExit;
   }
 
-  clear(): void {
-    this.requestExitCallback = null;
+  clear(expected?: BlackjackExitCallback): void {
+    if (!expected || this.requestExitCallback === expected) {
+      this.requestExitCallback = null;
+    }
   }
 
   requestExit(onExited: () => void, onStayed?: () => void): boolean {

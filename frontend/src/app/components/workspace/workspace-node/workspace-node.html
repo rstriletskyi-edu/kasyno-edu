@@ -1,0 +1,33 @@
+@let current = node();
+
+@if (current.kind === 'leaf') {
+  <app-workspace-panel [panel]="current" />
+} @else {
+  @for (split of [current]; track split.id) {
+    <hlm-resizable-group
+      class="flex-1 h-full w-full min-h-0 min-w-0"
+      [attr.data-split-id]="split.id"
+      [direction]="split.direction"
+      [layout]="split.sizes"
+      (layoutChange)="onLayoutChange(split.id, $event)"
+      (dragStart)="workspace.isResizing.set(true)"
+      (dragEnd)="workspace.isResizing.set(false)"
+    >
+      @for (child of split.children; track child.id) {
+        <hlm-resizable-panel
+          class="flex flex-col min-h-0 min-w-0"
+          [id]="child.id"
+          [defaultSize]="split.sizes[$index]"
+          [minSize]="minSizeFor(split.children.length)"
+          [collapsible]="false"
+        >
+          <app-workspace-node [node]="child" />
+        </hlm-resizable-panel>
+
+        @if (!$last) {
+          <hlm-resizable-handle [withHandle]="true" />
+        }
+      }
+    </hlm-resizable-group>
+  }
+}

@@ -1,34 +1,41 @@
+import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
 import { LeaderboardRecord } from '../leaderboard-record';
-import { LeaderboardControlsService } from '../leaderboard-controls.service';
 import { LeaderboardService, LeaderboardResponse } from '../../../../services/leaderboard.service';
+
+export type LeaderboardPageSize = 20 | 50 | 100;
 
 @Component({
   selector: 'leaderboard-coins',
   standalone: true,
   templateUrl: './leaderboard_coins.html',
   styleUrl: './leaderboard_coins.css',
-  imports: [],
+  imports: [DatePipe],
 })
 export class Leaderboard_Coins implements OnInit {
   private readonly leaderboardService = inject(LeaderboardService);
-  private readonly controls = inject(LeaderboardControlsService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly loading = signal<boolean>(true);
   readonly error = signal<string | null>(null);
   readonly updatedAt = signal<string | null>(null);
   readonly playerRecord = signal<LeaderboardRecord | null>(null);
+  readonly pageSize = signal<LeaderboardPageSize>(20);
+  readonly currentPage = signal<number>(1);
 
   private readonly allRecords = signal<LeaderboardRecord[]>([]);
 
+  readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.allRecords().length / this.pageSize())),
+  );
+
   readonly leaderboard = computed(() => {
-    const pageSize = this.controls.pageSize();
-    const startIndex = (this.controls.currentPage() - 1) * pageSize;
-    return this.allRecords().slice(startIndex, startIndex + pageSize);
+    const size = this.pageSize();
+    const startIndex = (this.currentPage() - 1) * size;
+    return this.allRecords().slice(startIndex, startIndex + size);
   });
 
   readonly isPlayerOnCurrentPage = computed(() => {
@@ -45,12 +52,6 @@ export class Leaderboard_Coins implements OnInit {
 
   readonly returnToMenuEvent = output<void>();
 
-  constructor() {
-    this.destroyRef.onDestroy(() => {
-      this.controls.setCoinsMeta(0, false, null);
-    });
-  }
-
   ngOnInit(): void {
     this.loadLeaderboard();
   }
@@ -59,10 +60,36 @@ export class Leaderboard_Coins implements OnInit {
     this.loadLeaderboard();
   }
 
+  changePageSize(size: number): void {
+    if (size !== 20 && size !== 50 && size !== 100) {
+      return;
+    }
+    this.pageSize.set(size);
+    this.currentPage.set(1);
+  }
+
+  previousPage(): void {
+    if (this.currentPage() > 1) {
+      this.currentPage.update((page) => page - 1);
+    }
+  }
+
+  nextPage(): void {
+    if (this.currentPage() < this.totalPages()) {
+      this.currentPage.update((page) => page + 1);
+    }
+  }
+
+  private clampCurrentPage(): void {
+    const maxPages = this.totalPages();
+    if (this.currentPage() > maxPages) {
+      this.currentPage.set(maxPages);
+    }
+  }
+
   private loadLeaderboard(): void {
     this.loading.set(true);
     this.error.set(null);
-    this.controls.setCoinsMeta(this.allRecords().length, true);
 
     this.leaderboardService
       .getCreditsLeaderboard(100)
@@ -70,7 +97,7 @@ export class Leaderboard_Coins implements OnInit {
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
           this.loading.set(false);
-          this.controls.setCoinsMeta(this.allRecords().length, false, this.updatedAt());
+          this.clampCurrentPage();
         }),
       )
       .subscribe({
