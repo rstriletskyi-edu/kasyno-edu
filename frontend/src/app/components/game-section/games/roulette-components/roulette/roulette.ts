@@ -15,6 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { CurrentUserService } from '../../../../../services/current-user.service';
+import { SoundEffectsService } from '../../../../../services/sound-effects.service';
 import {
   RouletteClient,
   RuletaBetRequest,
@@ -149,6 +150,7 @@ function createWheelPockets(): WheelPocket[] {
 export class Roulette implements OnInit {
   private readonly client = inject(RouletteClient);
   private readonly users = inject(CurrentUserService);
+  private readonly soundEffects = inject(SoundEffectsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly elementRef = inject(ElementRef<HTMLElement>);
 
@@ -366,6 +368,7 @@ export class Roulette implements OnInit {
     }
 
     this.waitingForResult.set(true);
+    this.soundEffects.activate();
     this.wheelAnimating.set(false);
     this.errorMessage.set('');
     this.showRound.set(false);
@@ -397,6 +400,11 @@ export class Roulette implements OnInit {
       this.users.updateCredits(result.new_balance);
       this.showRound.set(true);
       this.waitingForResult.set(false);
+      if (result.net_profit > 0) {
+        this.soundEffects.win();
+      } else if (result.net_profit < 0) {
+        this.soundEffects.lose();
+      }
     }
   }
 
@@ -412,6 +420,7 @@ export class Roulette implements OnInit {
     const alignment = (((pointerAngle - currentRotation - pocketCenterAngle) % 360) + 360) % 360;
 
     this.wheelRotation.set(currentRotation + 5 * 360 + alignment);
+    this.soundEffects.rouletteSpin();
     this.waitingForResult.set(true);
     this.wheelAnimating.set(true);
     this.errorMessage.set('');

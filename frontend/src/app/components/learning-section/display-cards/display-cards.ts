@@ -15,6 +15,7 @@ import { Flashcard, FlashcardsService } from '../../../services/flashcards.servi
 import { LlmEvalService, EvaluationResult } from '../../../services/llm-eval.service';
 import { SessionStorageService } from '../../../services/session-storage.service';
 import { CurrentUserService } from '../../../services/current-user.service';
+import { SoundEffectsService } from '../../../services/sound-effects.service';
 
 export const FLASHCARD_STATE_STORAGE_KEY = 'flashcard_state';
 export const MAX_ANSWER_LENGTH = 2000;
@@ -49,6 +50,7 @@ export class DisplayCards implements OnInit {
   private readonly evalService = inject(LlmEvalService);
   private readonly storageService = inject(SessionStorageService);
   private readonly users = inject(CurrentUserService);
+  private readonly soundEffects = inject(SoundEffectsService);
   private readonly destroyRef = inject(DestroyRef);
 
   private evalSubscription: Subscription | null = null;
@@ -206,6 +208,7 @@ export class DisplayCards implements OnInit {
   }
 
   loadFlashcard() {
+    this.soundEffects.activate();
     this.cardSubscription?.unsubscribe();
     this.loading.set(true);
     this.loadError.set(false);
@@ -223,6 +226,7 @@ export class DisplayCards implements OnInit {
       .subscribe({
         next: (flashcard) => {
           this.currentCard.set(flashcard);
+          this.soundEffects.drawFlashcard();
           this.answer.set('');
           this.attemptOnCheating.set(false);
           this.cheatingShake.set(false);
@@ -347,6 +351,7 @@ export class DisplayCards implements OnInit {
     }
 
     this.evalSubscription?.unsubscribe();
+    this.soundEffects.activate();
     this.loading.set(true);
     this.evaluating.set(true);
     this.loadError.set(false);
@@ -369,6 +374,13 @@ export class DisplayCards implements OnInit {
       )
       .subscribe({
         next: (evaluation: EvaluationResult) => {
+          if (evaluation.verdict === 'correct') {
+            this.soundEffects.correctAnswer();
+          } else if (evaluation.verdict === 'incorrect') {
+            this.soundEffects.incorrectAnswer();
+          } else {
+            this.soundEffects.partialAnswer();
+          }
           const analysis: AnswerAnalysis = {
             userAnswer: this.answer(),
             expectedAnswer: card.expected_answer,

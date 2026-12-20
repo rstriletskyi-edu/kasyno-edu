@@ -8,6 +8,7 @@ import { CurrentUserService } from '../../services/current-user.service';
 import { FirebaseAuthService } from '../../services/firebase-auth.service';
 import { FLASHCARD_STATE_STORAGE_KEY } from '../learning-section/display-cards/display-cards';
 import { RESET_LEARNING_SESSION_EVENT } from '../learning-section/learning-section';
+import { SoundEffectsService } from '../../services/sound-effects.service';
 
 describe('NavBar', () => {
   let component: NavBar;
@@ -136,6 +137,29 @@ describe('NavBar', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     fixture.detectChanges();
     expect(component.menuOpen()).toBe(false);
+  });
+
+  it('updates and mutes sound effects from the navigation bar', () => {
+    const soundEffects = TestBed.inject(SoundEffectsService);
+    const slider = fixture.nativeElement.querySelector(
+      '.sound-volume-slider',
+    ) as HTMLInputElement;
+    const muteButton = fixture.nativeElement.querySelector('.sound-toggle') as HTMLButtonElement;
+
+    slider.value = '0.25';
+    slider.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(soundEffects.volume()).toBe(0.25);
+
+    muteButton.click();
+    fixture.detectChanges();
+    expect(soundEffects.muted()).toBe(true);
+    expect(muteButton.getAttribute('aria-label')).toBe('Włącz dźwięki');
+
+    muteButton.click();
+    fixture.detectChanges();
+    expect(soundEffects.muted()).toBe(false);
+    expect(slider.value).toBe('0.25');
   });
 
   it('hides wallet badge on /dashboard route and shows it on other routes', async () => {

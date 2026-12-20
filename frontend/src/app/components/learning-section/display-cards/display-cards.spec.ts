@@ -10,6 +10,7 @@ import {
 import { Flashcard, FlashcardsService } from '../../../services/flashcards.service';
 import { EvaluationResult, LlmEvalService } from '../../../services/llm-eval.service';
 import { SessionStorageService } from '../../../services/session-storage.service';
+import { SoundEffectsService } from '../../../services/sound-effects.service';
 
 const MOCK_CARD_1: Flashcard = {
   id: 'card-1',
@@ -36,6 +37,7 @@ describe('DisplayCards', () => {
     getAnswerEvaluation: ReturnType<typeof vi.fn>;
   };
   let storageService: SessionStorageService;
+  let soundEffectsMock: Record<string, ReturnType<typeof vi.fn>>;
 
   beforeEach(async () => {
     sessionStorage.clear();
@@ -55,12 +57,20 @@ describe('DisplayCards', () => {
         } satisfies EvaluationResult),
       ),
     };
+    soundEffectsMock = {
+      activate: vi.fn(),
+      drawFlashcard: vi.fn(),
+      correctAnswer: vi.fn(),
+      incorrectAnswer: vi.fn(),
+      partialAnswer: vi.fn(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [DisplayCards],
       providers: [
         { provide: FlashcardsService, useValue: flashcardsServiceMock },
         { provide: LlmEvalService, useValue: evalServiceMock },
+        { provide: SoundEffectsService, useValue: soundEffectsMock },
       ],
     }).compileComponents();
 
@@ -90,6 +100,27 @@ describe('DisplayCards', () => {
       answerAnalysis: null,
       finished: false,
     });
+    expect(soundEffectsMock['drawFlashcard']).toHaveBeenCalledOnce();
+  });
+
+  it('plays the matching sound for correct and incorrect answers', () => {
+    component.updateAnswer('Poprawna odpowiedź');
+    component.submitAnswer();
+    expect(soundEffectsMock['correctAnswer']).toHaveBeenCalledOnce();
+
+    evalServiceMock.getAnswerEvaluation.mockReturnValueOnce(
+      of({
+        score: 0,
+        verdict: 'incorrect',
+        credits_received: 0,
+        explanation: 'Niepoprawna odpowiedź.',
+      } satisfies EvaluationResult),
+    );
+    component.resetCard();
+    component.updateAnswer('Niepoprawna odpowiedź');
+    component.submitAnswer();
+
+    expect(soundEffectsMock['incorrectAnswer']).toHaveBeenCalledOnce();
   });
 
   it('should restore FlashcardState from localStorage on init using getConcreteFlashcard', () => {

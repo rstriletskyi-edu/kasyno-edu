@@ -3,7 +3,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { CurrentUserService } from '../../../../../services/current-user.service';
-import { SlotsClient, SlotsConfig } from '../../../../../services/games-clients/slots-client';
+import {
+  SlotsClient,
+  SlotsConfig,
+  SlotsSpinResponse,
+} from '../../../../../services/games-clients/slots-client';
+import { SoundEffectsService } from '../../../../../services/sound-effects.service';
 import { Slots } from './slots';
 
 const MOCK_SLOTS_CONFIG: SlotsConfig = {
@@ -27,6 +32,7 @@ describe('Slots', () => {
     getMe: ReturnType<typeof vi.fn>;
     updateCredits: ReturnType<typeof vi.fn>;
   };
+  let soundEffectsMock: Record<string, ReturnType<typeof vi.fn>>;
 
   beforeEach(async () => {
     slotsClientMock = {
@@ -37,12 +43,20 @@ describe('Slots', () => {
       getMe: vi.fn().mockReturnValue(of({ profile: { credits: 500 } })),
       updateCredits: vi.fn(),
     };
+    soundEffectsMock = {
+      activate: vi.fn(),
+      slotsSpin: vi.fn(),
+      reelStop: vi.fn(),
+      win: vi.fn(),
+      lose: vi.fn(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [Slots],
       providers: [
         { provide: SlotsClient, useValue: slotsClientMock },
         { provide: CurrentUserService, useValue: usersMock },
+        { provide: SoundEffectsService, useValue: soundEffectsMock },
       ],
     }).compileComponents();
 
@@ -54,6 +68,32 @@ describe('Slots', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('plays the spin, reel-stop, and win effects for a winning result', () => {
+    const result: SlotsSpinResponse = {
+      reels: ['cherry', 'cherry', 'cherry'],
+      won: true,
+      matched_combination: MOCK_SLOTS_CONFIG.paytable[0],
+      bet_amount: 1,
+      payout: 5,
+      net_profit: 4,
+      new_balance: 504,
+    };
+    slotsClientMock.spin.mockReturnValue(of(result));
+    vi.useFakeTimers();
+
+    try {
+      component.spin();
+      vi.advanceTimersByTime(900);
+
+      expect(soundEffectsMock['activate']).toHaveBeenCalledOnce();
+      expect(soundEffectsMock['slotsSpin']).toHaveBeenCalledOnce();
+      expect(soundEffectsMock['reelStop']).toHaveBeenCalledTimes(3);
+      expect(soundEffectsMock['win']).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('translates backend English detail errors to Polish messages', () => {
