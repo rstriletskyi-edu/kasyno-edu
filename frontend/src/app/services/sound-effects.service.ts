@@ -120,10 +120,14 @@ export class SoundEffectsService {
     gain.connect(context.destination);
     oscillator.start(startTime);
     oscillator.stop(endTime + 0.01);
-    oscillator.addEventListener('ended', () => {
-      oscillator.disconnect();
-      gain.disconnect();
-    }, { once: true });
+    oscillator.addEventListener(
+      'ended',
+      () => {
+        oscillator.disconnect();
+        gain.disconnect();
+      },
+      { once: true },
+    );
   }
 
   private getContext(): AudioContext | null {

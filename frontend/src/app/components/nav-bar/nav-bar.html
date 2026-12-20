@@ -54,25 +54,25 @@
     </button>
 
     <div class="nav-right" [class.menu-open]="menuOpen()">
-    <div class="nav-links">
-      <a routerLink="/dashboard" class="nav-btn" (click)="navigateWithExit($event, '/dashboard')"
-        >👤 Konto</a
-      >
-      <a routerLink="/settings" class="nav-btn" (click)="navigateWithExit($event, '/settings')"
-        >⚙️ Ustawienia</a
-      >
-    </div>
-
-    @if (userSignedIn()) {
-      <div class="log-out">
-        <button type="button" class="logout-btn" (click)="logout()" [disabled]="isLoggingOut()">
-          {{ isLoggingOut() ? 'Wylogowywanie…' : 'Wyloguj' }}
-        </button>
-        @if (logoutError()) {
-          <p class="logout-error" role="alert">{{ logoutError() }}</p>
-        }
+      <div class="nav-links">
+        <a routerLink="/dashboard" class="nav-btn" (click)="navigateWithExit($event, '/dashboard')"
+          >👤 Konto</a
+        >
+        <a routerLink="/settings" class="nav-btn" (click)="navigateWithExit($event, '/settings')"
+          >⚙️ Ustawienia</a
+        >
       </div>
-    }
+
+      @if (userSignedIn()) {
+        <div class="log-out">
+          <button type="button" class="logout-btn" (click)="logout()" [disabled]="isLoggingOut()">
+            {{ isLoggingOut() ? 'Wylogowywanie…' : 'Wyloguj' }}
+          </button>
+          @if (logoutError()) {
+            <p class="logout-error" role="alert">{{ logoutError() }}</p>
+          }
+        </div>
+      }
     </div>
   </div>
 </nav>

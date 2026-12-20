@@ -141,9 +141,7 @@ describe('NavBar', () => {
 
   it('updates and mutes sound effects from the navigation bar', () => {
     const soundEffects = TestBed.inject(SoundEffectsService);
-    const slider = fixture.nativeElement.querySelector(
-      '.sound-volume-slider',
-    ) as HTMLInputElement;
+    const slider = fixture.nativeElement.querySelector('.sound-volume-slider') as HTMLInputElement;
     const muteButton = fixture.nativeElement.querySelector('.sound-toggle') as HTMLButtonElement;
 
     slider.value = '0.25';
