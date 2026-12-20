@@ -15,6 +15,9 @@ import { FirebaseAuthService } from '../../services/firebase-auth.service';
 import { LocalStorageService } from '../../services/local-storage.service';
 import { SessionStorageService } from '../../services/session-storage.service';
 import { BlackjackExitService } from '../../services/blackjack-exit.service';
+import { SoundEffectsService } from '../../services/sound-effects.service';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideVolume2, lucideVolumeX } from '@ng-icons/lucide';
 import {
   BLACKJACK_ACTIVE_GAME_STORAGE_KEY,
   FLASHCARD_BROWSER_PAGE_STORAGE_KEY,
@@ -28,7 +31,8 @@ import {
 } from '../../services/app-storage-keys';
 
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, NgIcon],
+  providers: [provideIcons({ lucideVolume2, lucideVolumeX })],
   selector: 'nav-bar',
   styleUrl: './nav-bar.css',
   templateUrl: './nav-bar.html',
@@ -40,6 +44,7 @@ export class NavBar implements OnInit {
   private readonly sessionStorageService = inject(SessionStorageService);
   private readonly users = inject(CurrentUserService);
   private readonly blackjackExit = inject(BlackjackExitService);
+  private readonly soundEffects = inject(SoundEffectsService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly currentUrl = toSignal(
@@ -59,6 +64,16 @@ export class NavBar implements OnInit {
   readonly isLoggingOut = signal(false);
   readonly logoutError = signal('');
   readonly menuOpen = signal(false);
+  readonly soundVolume = this.soundEffects.volume;
+  readonly soundMuted = this.soundEffects.muted;
+
+  setSoundVolume(value: string): void {
+    this.soundEffects.setVolume(Number(value));
+  }
+
+  toggleSoundMute(): void {
+    this.soundEffects.toggleMute();
+  }
   readonly easterEggOpen = signal(false);
 
   private logoClickCount = 0;

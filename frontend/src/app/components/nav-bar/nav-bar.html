@@ -11,39 +11,69 @@
     </div>
   }
 
-  <button
-    type="button"
-    class="hamburger-btn"
-    [class.open]="menuOpen()"
-    [attr.aria-expanded]="menuOpen()"
-    aria-label="Menu nawigacji"
-    (click)="toggleMenu()"
-  >
-    <span class="hamburger-bar"></span>
-    <span class="hamburger-bar"></span>
-    <span class="hamburger-bar"></span>
-  </button>
-
-  <div class="nav-right" [class.menu-open]="menuOpen()">
-    <div class="nav-links">
-      <a routerLink="/dashboard" class="nav-btn" (click)="navigateWithExit($event, '/dashboard')"
-        >👤 Konto</a
+  <div class="nav-actions">
+    <div class="sound-control flex items-center gap-2 max-[640px]:gap-1">
+      <button
+        type="button"
+        class="sound-toggle grid size-[38px] shrink-0 place-items-center rounded-lg border border-white/15 bg-white/10 p-0 text-white hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+        [attr.aria-label]="soundMuted() ? 'Włącz dźwięki' : 'Wycisz dźwięki'"
+        [title]="soundMuted() ? 'Włącz dźwięki' : 'Wycisz dźwięki'"
+        [attr.aria-pressed]="soundMuted()"
+        (click)="toggleSoundMute()"
       >
-      <a routerLink="/settings" class="nav-btn" (click)="navigateWithExit($event, '/settings')"
-        >⚙️ Ustawienia</a
-      >
+        <ng-icon
+          [name]="soundMuted() ? 'lucideVolumeX' : 'lucideVolume2'"
+          class="text-[19px]"
+          aria-hidden="true"
+        />
+      </button>
+      <input
+        type="range"
+        class="sound-volume-slider w-[84px] cursor-pointer accent-amber-300 max-[640px]:w-[62px] max-[380px]:w-[50px]"
+        min="0"
+        max="1"
+        step="0.01"
+        [value]="soundVolume()"
+        aria-label="Głośność efektów dźwiękowych"
+        [attr.aria-valuetext]="(soundMuted() ? 0 : soundVolume() * 100) + '%'"
+        (input)="setSoundVolume($any($event.target).value)"
+      />
     </div>
 
-    @if (userSignedIn()) {
-      <div class="log-out">
-        <button type="button" class="logout-btn" (click)="logout()" [disabled]="isLoggingOut()">
-          {{ isLoggingOut() ? 'Wylogowywanie…' : 'Wyloguj' }}
-        </button>
-        @if (logoutError()) {
-          <p class="logout-error" role="alert">{{ logoutError() }}</p>
-        }
+    <button
+      type="button"
+      class="hamburger-btn"
+      [class.open]="menuOpen()"
+      [attr.aria-expanded]="menuOpen()"
+      aria-label="Menu nawigacji"
+      (click)="toggleMenu()"
+    >
+      <span class="hamburger-bar"></span>
+      <span class="hamburger-bar"></span>
+      <span class="hamburger-bar"></span>
+    </button>
+
+    <div class="nav-right" [class.menu-open]="menuOpen()">
+      <div class="nav-links">
+        <a routerLink="/dashboard" class="nav-btn" (click)="navigateWithExit($event, '/dashboard')"
+          >👤 Konto</a
+        >
+        <a routerLink="/settings" class="nav-btn" (click)="navigateWithExit($event, '/settings')"
+          >⚙️ Ustawienia</a
+        >
       </div>
-    }
+
+      @if (userSignedIn()) {
+        <div class="log-out">
+          <button type="button" class="logout-btn" (click)="logout()" [disabled]="isLoggingOut()">
+            {{ isLoggingOut() ? 'Wylogowywanie…' : 'Wyloguj' }}
+          </button>
+          @if (logoutError()) {
+            <p class="logout-error" role="alert">{{ logoutError() }}</p>
+          }
+        </div>
+      }
+    </div>
   </div>
 </nav>
 

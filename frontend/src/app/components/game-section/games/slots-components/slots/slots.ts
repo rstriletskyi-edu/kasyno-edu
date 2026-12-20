@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize } from 'rxjs';
 import { CurrentUserService } from '../../../../../services/current-user.service';
+import { SoundEffectsService } from '../../../../../services/sound-effects.service';
 import {
   SlotsConfig,
   SlotsPaytableEntry,
@@ -23,6 +24,7 @@ import {
 export class Slots implements OnInit {
   private readonly SlotsClient = inject(SlotsClient);
   private readonly users = inject(CurrentUserService);
+  private readonly soundEffects = inject(SoundEffectsService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly symbolIcons: Record<string, string> = {
@@ -137,6 +139,8 @@ export class Slots implements OnInit {
     }
 
     this.spinning.set(true);
+    this.soundEffects.activate();
+    this.soundEffects.slotsSpin();
     this.result.set(null);
     this.errorMessage.set('');
 
@@ -214,9 +218,15 @@ export class Slots implements OnInit {
         );
 
         this.reels.set(this.reels().map((reel, i) => (i === index ? symbolId : reel)));
+        this.soundEffects.reelStop();
 
         if (index === reelCount - 1) {
           this.result.set(response);
+          if (response.won) {
+            this.soundEffects.win();
+          } else {
+            this.soundEffects.lose();
+          }
           this.balance.set(response.new_balance);
           this.users.updateCredits(response.new_balance);
           this.spinning.set(false);

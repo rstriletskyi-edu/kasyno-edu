@@ -8,6 +8,7 @@ import {
   RouletteClient,
   RuletaSpinResponse,
 } from '../../../../../services/games-clients/roulette-client';
+import { SoundEffectsService } from '../../../../../services/sound-effects.service';
 import { Roulette } from './roulette';
 
 const ROUND_RESULT: RuletaSpinResponse = {
@@ -34,6 +35,7 @@ describe('Roulette', () => {
   let spinResponse: Subject<RuletaSpinResponse>;
   let client: { spin: ReturnType<typeof vi.fn> };
   let users: { getMe: ReturnType<typeof vi.fn>; updateCredits: ReturnType<typeof vi.fn> };
+  let soundEffects: Record<string, ReturnType<typeof vi.fn>>;
 
   beforeEach(async () => {
     spinResponse = new Subject<RuletaSpinResponse>();
@@ -42,12 +44,19 @@ describe('Roulette', () => {
       getMe: vi.fn().mockReturnValue(of({ profile: { credits: 500 } })),
       updateCredits: vi.fn(),
     };
+    soundEffects = {
+      activate: vi.fn(),
+      rouletteSpin: vi.fn(),
+      win: vi.fn(),
+      lose: vi.fn(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [Roulette],
       providers: [
         { provide: RouletteClient, useValue: client },
         { provide: CurrentUserService, useValue: users },
+        { provide: SoundEffectsService, useValue: soundEffects },
       ],
     }).compileComponents();
 
@@ -142,6 +151,7 @@ describe('Roulette', () => {
 
   it('displays the backend result and updates the shared account balance only after wheel animation ends', async () => {
     fixture.nativeElement.querySelector('.spin-button').click();
+    expect(soundEffects['activate']).toHaveBeenCalledOnce();
     spinResponse.next(ROUND_RESULT);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -150,6 +160,7 @@ describe('Roulette', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Przegrana');
     expect(fixture.nativeElement.textContent).toContain('Obrót w toku');
     expect(users.updateCredits).not.toHaveBeenCalled();
+    expect(soundEffects['rouletteSpin']).toHaveBeenCalledOnce();
 
     fixture.nativeElement
       .querySelector('.wheel-face')
@@ -162,6 +173,7 @@ describe('Roulette', () => {
     expect(text).toContain('Przegrana');
     expect(text).toContain('-10 żetonów');
     expect(users.updateCredits).toHaveBeenCalledWith(490);
+    expect(soundEffects['lose']).toHaveBeenCalledOnce();
   });
 
   it('aligns the backend winning number under the fixed pointer', async () => {

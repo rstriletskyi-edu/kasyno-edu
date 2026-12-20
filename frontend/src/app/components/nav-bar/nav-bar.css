@@ -61,13 +61,18 @@
   white-space: nowrap;
 }
 
-.nav-right {
+.nav-actions {
   grid-column: 3;
   justify-self: end;
   display: flex;
   align-items: center;
   gap: 12px;
   white-space: nowrap;
+}
+
+.nav-right {
+  display: flex;
+  gap: 12px;
 }
 
 .nav-links {
@@ -154,7 +159,6 @@
 
 .hamburger-btn {
   display: none;
-  grid-column: 3;
   justify-self: end;
   flex-direction: column;
   justify-content: center;

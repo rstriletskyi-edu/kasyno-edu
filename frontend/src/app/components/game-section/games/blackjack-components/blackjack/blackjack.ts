@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, finalize } from 'rxjs';
 import { CurrentUserService } from '../../../../../services/current-user.service';
 import { LocalStorageService } from '../../../../../services/local-storage.service';
+import { SoundEffectsService } from '../../../../../services/sound-effects.service';
 import {
   BlackjackCard,
   BlackjackClient,
@@ -22,6 +23,7 @@ export class Blackjack implements OnInit {
   private readonly client = inject(BlackjackClient);
   private readonly users = inject(CurrentUserService);
   private readonly storageService = inject(LocalStorageService);
+  private readonly soundEffects = inject(SoundEffectsService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly game = signal<BlackjackGameResponse | null>(null);
@@ -74,6 +76,7 @@ export class Blackjack implements OnInit {
 
   requestStart(): void {
     if (this.stake() > 0 && !this.loading()) {
+      this.soundEffects.activate();
       this.sendAction(this.client.start({ bet_amount: Math.floor(this.stake()) }));
     }
   }
@@ -81,6 +84,7 @@ export class Blackjack implements OnInit {
   requestHit(): void {
     const game = this.game();
     if (game?.available_actions.includes('hit') && !this.loading()) {
+      this.soundEffects.activate();
       this.sendAction(this.client.hit(game.game_id));
     }
   }
@@ -88,6 +92,7 @@ export class Blackjack implements OnInit {
   requestStand(): void {
     const game = this.game();
     if (game?.available_actions.includes('stand') && !this.loading()) {
+      this.soundEffects.activate();
       this.sendAction(this.client.stand(game.game_id));
     }
   }
@@ -95,6 +100,7 @@ export class Blackjack implements OnInit {
   requestDouble(): void {
     const game = this.game();
     if (game?.available_actions.includes('double') && !this.loading()) {
+      this.soundEffects.activate();
       this.sendAction(this.client.double(game.game_id));
     }
   }
@@ -152,6 +158,15 @@ export class Blackjack implements OnInit {
       )
       .subscribe({
         next: (game) => {
+          const previousGame = this.game();
+          const dealtCards =
+            Math.max(0, game.player_cards.length - (previousGame?.player_cards.length ?? 0)) +
+            Math.max(0, game.dealer_cards.length - (previousGame?.dealer_cards.length ?? 0)) +
+            Math.max(0, game.dealer_hidden_cards - (previousGame?.dealer_hidden_cards ?? 0));
+          for (let index = 0; index < dealtCards; index++) {
+            this.soundEffects.dealCard(index * 0.12);
+          }
+
           this.game.set(game);
           this.balance.set(game.new_balance);
           this.users.updateCredits(game.new_balance);
@@ -159,6 +174,13 @@ export class Blackjack implements OnInit {
             this.storageService.setItem<string>(BLACKJACK_ACTIVE_GAME_STORAGE_KEY, game.game_id);
           } else {
             this.storageService.removeItem(BLACKJACK_ACTIVE_GAME_STORAGE_KEY);
+            if (previousGame?.status !== 'finished') {
+              if (game.net_profit > 0) {
+                this.soundEffects.win();
+              } else if (game.net_profit < 0) {
+                this.soundEffects.lose();
+              }
+            }
           }
           onCompleted?.();
         },
