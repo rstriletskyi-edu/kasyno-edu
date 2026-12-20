@@ -188,7 +188,9 @@ describe('NavBar', () => {
       expect(img).not.toBeNull();
       expect(img.getAttribute('src')).toBe('/easter-egg.jpg');
 
-      const closeBtn = fixture.nativeElement.querySelector('.easter-egg-close') as HTMLButtonElement;
+      const closeBtn = fixture.nativeElement.querySelector(
+        '.easter-egg-close',
+      ) as HTMLButtonElement;
       closeBtn.click();
       fixture.detectChanges();
       expect(component.easterEggOpen()).toBe(false);
