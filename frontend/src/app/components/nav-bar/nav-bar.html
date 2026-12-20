@@ -76,3 +76,33 @@
     </div>
   </div>
 </nav>
+
+@if (easterEggOpen()) {
+  <div class="easter-egg-backdrop" (click)="closeEasterEgg()">
+    <section
+      class="easter-egg-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="easter-egg-title"
+      (click)="$event.stopPropagation()"
+    >
+      <button
+        type="button"
+        class="easter-egg-close"
+        aria-label="Zamknij"
+        (click)="closeEasterEgg()"
+      >
+        ✕
+      </button>
+      <h2 id="easter-egg-title" class="easter-egg-title">🎉 Odkryłeś sekret Kasyno Edu!</h2>
+      <img
+        src="/easter-egg.jpg"
+        alt="Sekretny VIP przy stole kasynowym z żetonami"
+        class="easter-egg-image"
+      />
+      <p class="easter-egg-caption">
+        Szczęśliwy król stołu — pełen stack żetonów i poduszka taktyczna!
+      </p>
+    </section>
+  </div>
+}
