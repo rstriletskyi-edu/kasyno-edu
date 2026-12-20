@@ -59,8 +59,13 @@ export class NavBar implements OnInit {
   readonly isLoggingOut = signal(false);
   readonly logoutError = signal('');
   readonly menuOpen = signal(false);
+  readonly easterEggOpen = signal(false);
+
+  private logoClickCount = 0;
+  private logoClickResetTimer: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => this.clearLogoClickTimer());
     this.users
       .getMe()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -85,6 +90,32 @@ export class NavBar implements OnInit {
   @HostListener('document:keydown.escape')
   onEscape(): void {
     this.closeMenu();
+    this.closeEasterEgg();
+  }
+
+  closeEasterEgg(): void {
+    this.easterEggOpen.set(false);
+  }
+
+  private clearLogoClickTimer(): void {
+    if (this.logoClickResetTimer !== null) {
+      clearTimeout(this.logoClickResetTimer);
+      this.logoClickResetTimer = null;
+    }
+  }
+
+  private trackLogoEasterEggClick(): void {
+    this.clearLogoClickTimer();
+    this.logoClickCount += 1;
+    if (this.logoClickCount >= 7) {
+      this.logoClickCount = 0;
+      this.easterEggOpen.set(true);
+      return;
+    }
+    this.logoClickResetTimer = setTimeout(() => {
+      this.logoClickCount = 0;
+      this.logoClickResetTimer = null;
+    }, 3000);
   }
 
   resetLearningSession(): void {
@@ -117,6 +148,7 @@ export class NavBar implements OnInit {
   navigateHome(event: Event): void {
     event.preventDefault();
     this.closeMenu();
+    this.trackLogoEasterEggClick();
     this.blackjackExit.requestExit(() => {
       this.resetLearningSession();
       void this.router.navigate(['/home'], { replaceUrl: true });

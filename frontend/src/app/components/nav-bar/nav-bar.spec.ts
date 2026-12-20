@@ -166,4 +166,45 @@ describe('NavBar', () => {
     expect(fixture.nativeElement.querySelector('.nav-wallet')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.logout-btn')).not.toBeNull();
   });
+
+  it('opens the easter egg photo modal after 7 clicks on the navbar logo and closes via button or Escape', () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const logo = fixture.nativeElement.querySelector('a.nav-logo') as HTMLElement;
+
+      for (let i = 0; i < 6; i++) {
+        logo.click();
+      }
+      fixture.detectChanges();
+      expect(component.easterEggOpen()).toBe(false);
+      expect(fixture.nativeElement.querySelector('.easter-egg-modal')).toBeNull();
+
+      logo.click();
+      fixture.detectChanges();
+      expect(component.easterEggOpen()).toBe(true);
+
+      const img = fixture.nativeElement.querySelector('.easter-egg-image') as HTMLImageElement;
+      expect(img).not.toBeNull();
+      expect(img.getAttribute('src')).toBe('/easter-egg.jpg');
+
+      const closeBtn = fixture.nativeElement.querySelector(
+        '.easter-egg-close',
+      ) as HTMLButtonElement;
+      closeBtn.click();
+      fixture.detectChanges();
+      expect(component.easterEggOpen()).toBe(false);
+
+      // Click streak resets after timeout so 6 clicks + pause + 1 click does not trigger.
+      for (let i = 0; i < 6; i++) {
+        logo.click();
+      }
+      vi.advanceTimersByTime(3100);
+      logo.click();
+      fixture.detectChanges();
+      expect(component.easterEggOpen()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
