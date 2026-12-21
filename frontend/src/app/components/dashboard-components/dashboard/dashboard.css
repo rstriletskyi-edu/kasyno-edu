@@ -289,3 +289,40 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+.balance-amount .coin-icon {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+    display: block;
+    flex-shrink: 0;
+}
+
+.metric-value {
+    display: inline-flex;
+    align-items: center;
+    flex-direction: row;
+    gap: 5px;
+    white-space: nowrap;
+}
+.metric-value .coin-icon {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+    display: block;
+    flex-shrink: 0;
+}
+
+#flashcards-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.card-icon {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  flex-shrink: 0;
+}

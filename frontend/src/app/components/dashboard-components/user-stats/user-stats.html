@@ -1,6 +1,6 @@
 <section class="dashboard-card stats-card" aria-labelledby="stats-heading">
   <div class="card-title-row">
-    <h2 id="stats-heading">🎲 Minigry kasynowe</h2>
+    <h2 id="stats-heading"> <img src="/dice.svg" alt="Minigry kasynowe" class="dice-icon"/> Minigry kasynowe</h2>
   </div>
 
   @if (profileLoading() || statsLoading()) {
@@ -40,7 +40,11 @@
             >
               <span class="metric-label">Zysk</span>
               <strong class="metric-value">
-                {{ gameStats.net_game_profit > 0 ? '+' : '' }}{{ gameStats.net_game_profit }} 🪙
+                {{ gameStats.net_game_profit > 0 ? '+' : '' }}{{ gameStats.net_game_profit }} <img
+        class ="coin-icon"
+        src="/coin.svg"
+        alt="Żeton"
+        >
               </strong>
             </div>
           </div>
@@ -48,22 +52,38 @@
           <div class="cluster-grid cluster-grid--four">
             <div class="metric-tile">
               <span class="metric-label">Postawiono łącznie</span>
-              <strong class="metric-value">{{ gameStats.total_wagered }} 🪙</strong>
+              <strong class="metric-value">{{ gameStats.total_wagered }} <img
+        class ="coin-icon"
+        src="/coin.svg"
+        alt="Żeton"
+        ></strong>
             </div>
             <div class="metric-tile" [class.metric-tile--success]="gameStats.total_payout > 0">
               <span class="metric-label">Wypłacono łącznie</span>
               <strong class="metric-value">
-                {{ gameStats.total_payout > 0 ? '+' : '' }}{{ gameStats.total_payout }} 🪙
+                {{ gameStats.total_payout > 0 ? '+' : '' }}{{ gameStats.total_payout }} <img
+        class ="coin-icon"
+        src="/coin.svg"
+        alt="Żeton"
+        >
               </strong>
             </div>
             <div class="metric-tile">
               <span class="metric-label">Najwyższy zakład</span>
-              <strong class="metric-value">{{ gameStats.biggest_bet }} 🪙</strong>
+              <strong class="metric-value">{{ gameStats.biggest_bet }} <img
+        class ="coin-icon"
+        src="/coin.svg"
+        alt="Żeton"
+        ></strong>
             </div>
             <div class="metric-tile" [class.metric-tile--success]="gameStats.biggest_win > 0">
               <span class="metric-label">Najwyższa wygrana</span>
               <strong class="metric-value">
-                {{ gameStats.biggest_win > 0 ? '+' : '' }}{{ gameStats.biggest_win }} 🪙
+                {{ gameStats.biggest_win > 0 ? '+' : '' }}{{ gameStats.biggest_win }} <img
+        class ="coin-icon"
+        src="/coin.svg"
+        alt="Żeton"
+        >
               </strong>
             </div>
           </div>
@@ -108,7 +128,11 @@
                       [class.credits-positive]="singleGame.net_credits > 0"
                       [class.credits-negative]="singleGame.net_credits < 0"
                     >
-                      {{ singleGame.net_credits > 0 ? '+' : '' }}{{ singleGame.net_credits }} 🪙
+                      {{ singleGame.net_credits > 0 ? '+' : '' }}{{ singleGame.net_credits }} <img
+        class ="coin-icon"
+        src="/coin.svg"
+        alt="Żeton"
+        >
                     </dd>
                   </div>
                   <div class="single-game-row">
@@ -126,12 +150,20 @@
                   </div>
                   <div class="single-game-row">
                     <dt>Najwyższy zakład</dt>
-                    <dd>{{ singleGame.biggest_bet }} 🪙</dd>
+                    <dd>{{ singleGame.biggest_bet }} <img
+        class ="coin-icon"
+        src="/coin.svg"
+        alt="Żeton"
+        ></dd>
                   </div>
                   <div class="single-game-row">
                     <dt>Najwyższa wygrana</dt>
                     <dd [class.credits-positive]="singleGame.biggest_win > 0">
-                      {{ singleGame.biggest_win > 0 ? '+' : '' }}{{ singleGame.biggest_win }} 🪙
+                      {{ singleGame.biggest_win > 0 ? '+' : '' }}{{ singleGame.biggest_win }} <img
+        class ="coin-icon"
+        src="/coin.svg"
+        alt="Żeton"
+        >
                     </dd>
                   </div>
                 </dl>

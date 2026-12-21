@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+    <rect x="25" y="12" width="78" height="104" rx="12"
+          fill="#7a686e" stroke="#53102a" stroke-width="5"/>
+<path
+    d="M 37 12
+       H 91
+       Q 103 12 103 24
+       V 28
+       H 25
+       V 24
+       Q 25 12 37 12
+       Z"
+    fill="#c4c4c4"
+    stroke="#53102a"
+    stroke-width="4"
+/>
+    <rect x="35" y="35" width="20" height="25" rx="5"
+            fill="#FFF4D6"/>
+    <rect x="75" y="35" width="20" height="25" rx="5"
+            fill="#FFF4D6"/>
+    <rect x="55" y="35" width="20" height="25" rx="5"
+            fill="#FFF4D6"/>
+    <g fill="#DD0000" font-size="25" font-weight="bold"
+       text-anchor="middle" font-family="Arial">
+        <text x="45" y="57">7</text>
+        <text x="65" y="57">7</text>
+        <text x="85" y="57">7</text>
+    </g>
+    <rect x="25" y="80" width="78" height="37" rx="2"
+          fill="#7a686e" stroke="#53102a" stroke-width="5"/>
+    <rect x="43" y="90" width="42" height="10" rx="2"
+          fill="#53102a"/>
+    <rect x="43" y="105" width="42" height="5" rx="2"
+          fill="#53102a"/>
+    <rect x="104" y="65" width="13" height="10" rx="2"
+          fill="#5f5b5d" stroke="#53102a" stroke-width="3 "/>
+    <rect x="109.5" y="46" width="4" height="20" rx="2" stroke="#53102a" stroke-width="1 "/>
+    <rect x="110" y="47" width="3" height="23" rx="2"
+          fill="#5f5b5d" stroke-width="1 "/>
+    <circle cx="111.5" cy="45.5" r="5" fill="#990c0c" stroke="#a10909" stroke-width="1 "/>
+</svg>

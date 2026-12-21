@@ -1,13 +1,20 @@
 <nav class="casino-navbar">
   <a routerLink="/home" class="nav-logo" (click)="navigateHome($event)">
-    <span class="logo-icon">🎰</span>
+    <span class="logo-icon">
+      <img src="/logo.svg" alt="Logo Kasyno Edu" />
+    </span>
     <span class="logo-text">Kasyno Edu</span>
   </a>
 
   @if (userSignedIn() && !isDashboardRoute()) {
     <div class="nav-wallet">
       <span class="wallet-label">Żetony:</span>
-      <span class="wallet-amount">{{ credits() }} 🪙</span>
+      <span class="wallet-amount">{{ credits() }}     
+        <img
+        class ="coin-icon"
+        src="/coin.svg"
+        alt="Żeton"
+        ></span>
     </div>
   }
 
@@ -56,10 +63,10 @@
     <div class="nav-right" [class.menu-open]="menuOpen()">
       <div class="nav-links">
         <a routerLink="/dashboard" class="nav-btn" (click)="navigateWithExit($event, '/dashboard')"
-          >👤 Konto</a
+          > <img src="/account.svg" alt="Konto" class="w-5 h-5" /> Konto</a
         >
         <a routerLink="/settings" class="nav-btn" (click)="navigateWithExit($event, '/settings')"
-          >⚙️ Ustawienia</a
+          > <img src="/settings.svg" alt="Ustawienia" class="w-5 h-5" /> Ustawienia</a
         >
       </div>
 
