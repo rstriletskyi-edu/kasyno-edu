@@ -32,11 +32,9 @@
             >
               <span class="balance-label">Dostępne saldo</span>
               <span class="balance-amount">
-                <span class="balance-coin" aria-hidden="true"><img
-        class ="coin-icon"
-        src="/coin.svg"
-        alt="Żeton"
-        ></span>
+                <span class="balance-coin" aria-hidden="true"
+                  ><img class="coin-icon" src="/coin.svg" alt="Żeton"
+                /></span>
                 {{ profile.profile.credits | number: '1.0-2' }}
                 <span class="balance-unit">żetonów</span>
               </span>
@@ -70,7 +68,9 @@
 
     <section class="dashboard-card flashcards-stats-card" aria-labelledby="flashcards-heading">
       <div class="card-title-row">
-        <h2 id="flashcards-heading"> <img src="/cardicon.svg" alt="Fiszki" class="card-icon" /> Nauka z fiszkami</h2>
+        <h2 id="flashcards-heading">
+          <img src="/cardicon.svg" alt="Fiszki" class="card-icon" /> Nauka z fiszkami
+        </h2>
       </div>
 
       @if (profileLoading() || statsLoading()) {
@@ -159,11 +159,8 @@
                 <span class="metric-label">Zdobyte żetony z nauki</span>
                 <strong class="metric-value">
                   {{ flashcardStats.credits_earned > 0 ? '+' : ''
-                  }}{{ flashcardStats.credits_earned | number: '1.0-0' }} <img
-        class ="coin-icon"
-        src="/coin.svg"
-        alt="Żeton"
-        >
+                  }}{{ flashcardStats.credits_earned | number: '1.0-0' }}
+                  <img class="coin-icon" src="/coin.svg" alt="Żeton" />
                 </strong>
               </div>
             </div>
