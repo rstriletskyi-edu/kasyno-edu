@@ -16,10 +16,10 @@ def test_get_flashcard_ids_filters_unsafe_keys_and_non_dicts(
     _patch_db(
         monkeypatch,
         {
-            "card-1": {"content": "Q1", "answer": "A1"},
-            "card-2": {"content": "Q2", "answer": "A2"},
-            "bad.key": {"content": "Q3", "answer": "A3"},
-            "bad$key": {"content": "Q4", "answer": "A4"},
+            "card-1": {"question": "Q1", "expected_answer": "A1"},
+            "card-2": {"question": "Q2", "expected_answer": "A2"},
+            "bad.key": {"question": "Q3", "expected_answer": "A3"},
+            "bad$key": {"question": "Q4", "expected_answer": "A4"},
             "not-a-dict": "invalid",
         },
     )
@@ -45,14 +45,14 @@ def test_get_flashcard_by_id_returns_model_with_fallbacks(
         {
             "card-1": {
                 "id": "custom-id",
-                "content": "Ile wynosi 2+2?",
-                "answer": "4",
+                "question": "Ile wynosi 2+2?",
+                "expected_answer": "4",
                 "category": "Matematyka",
             },
             "card-2": {
                 "id": "   ",
-                "content": "Stolica Polski?",
-                "answer": "Warszawa",
+                "question": "Stolica Polski?",
+                "expected_answer": "Warszawa",
                 "category": "",
             },
         },
@@ -78,7 +78,7 @@ def test_get_flashcard_by_id_rejects_missing_and_unsafe_keys(
     monkeypatch: pytest.MonkeyPatch,
     bad_id: str,
 ) -> None:
-    _patch_db(monkeypatch, {"card-1": {"content": "Q", "answer": "A"}})
+    _patch_db(monkeypatch, {"card-1": {"question": "Q", "expected_answer": "A"}})
 
     with pytest.raises(NoFlashcardsAvailableError):
         FlashcardService("questions").get_flashcard_by_id(bad_id)
@@ -89,9 +89,10 @@ def test_get_flashcard_by_id_rejects_missing_and_unsafe_keys(
     [
         "not-a-dict",
         {},
-        {"content": "   ", "answer": "A"},
-        {"content": "Q", "answer": "   "},
-        {"content": 123, "answer": "A"},
+        {"question": "   ", "expected_answer": "A"},
+        {"question": "Q", "expected_answer": "   "},
+        {"question": 123, "expected_answer": "A"},
+        {"content": "Q", "answer": "A"},
     ],
 )
 def test_get_flashcard_by_id_rejects_malformed_records(
@@ -110,8 +111,8 @@ def test_get_random_flashcard_excludes_ids_and_handles_exhaustion(
     _patch_db(
         monkeypatch,
         {
-            "card-1": {"content": "Q1", "answer": "A1"},
-            "card-2": {"content": "Q2", "answer": "A2"},
+            "card-1": {"question": "Q1", "expected_answer": "A1"},
+            "card-2": {"question": "Q2", "expected_answer": "A2"},
         },
     )
     service = FlashcardService("questions")
@@ -131,11 +132,11 @@ def test_list_flashcards_sorts_deterministically_and_slices_pages(
     _patch_db(
         monkeypatch,
         {
-            "key-z": {"id": "c-03", "content": "Q3", "answer": "A3", "category": "Historia"},
-            "key-b": {"id": "c-02", "content": "Q2b", "answer": "A2b"},
-            "key-a": {"id": "c-02", "content": "Q2a", "answer": "A2a", "category": "   "},
-            "c-01": {"content": "Q1", "answer": "A1", "category": "Matematyka"},
-            "c-04": {"content": "Q4", "answer": "A4"},
+            "key-z": {"id": "c-03", "question": "Q3", "expected_answer": "A3", "category": "Historia"},
+            "key-b": {"id": "c-02", "question": "Q2b", "expected_answer": "A2b"},
+            "key-a": {"id": "c-02", "question": "Q2a", "expected_answer": "A2a", "category": "   "},
+            "c-01": {"question": "Q1", "expected_answer": "A1", "category": "Matematyka"},
+            "c-04": {"question": "Q4", "expected_answer": "A4"},
         },
     )
     service = FlashcardService("questions")
@@ -172,11 +173,11 @@ def test_list_flashcards_sorts_deterministically_and_slices_pages(
     _patch_db(
         monkeypatch,
         {
-            "c-04": {"content": "Q4", "answer": "A4"},
-            "c-01": {"content": "Q1", "answer": "A1", "category": "Matematyka"},
-            "key-a": {"id": "c-02", "content": "Q2a", "answer": "A2a", "category": "   "},
-            "key-b": {"id": "c-02", "content": "Q2b", "answer": "A2b"},
-            "key-z": {"id": "c-03", "content": "Q3", "answer": "A3", "category": "Historia"},
+            "c-04": {"question": "Q4", "expected_answer": "A4"},
+            "c-01": {"question": "Q1", "expected_answer": "A1", "category": "Matematyka"},
+            "key-a": {"id": "c-02", "question": "Q2a", "expected_answer": "A2a", "category": "   "},
+            "key-b": {"id": "c-02", "question": "Q2b", "expected_answer": "A2b"},
+            "key-z": {"id": "c-03", "question": "Q3", "expected_answer": "A3", "category": "Historia"},
         },
     )
     assert service.list_flashcards(page=1, page_size=2) == page1
@@ -185,7 +186,7 @@ def test_list_flashcards_sorts_deterministically_and_slices_pages(
     _patch_db(
         monkeypatch,
         {
-            f"c-{i}": {"content": f"Q{i}", "answer": f"A{i}"}
+            f"c-{i}": {"question": f"Q{i}", "expected_answer": f"A{i}"}
             for i in range(1, 5)
         },
     )
@@ -215,16 +216,17 @@ def test_list_flashcards_skips_malformed_and_unsafe_entries(
     _patch_db(
         monkeypatch,
         {
-            "bad.key": {"content": "Q", "answer": "A"},
-            "bad$key": {"content": "Q", "answer": "A"},
+            "bad.key": {"question": "Q", "expected_answer": "A"},
+            "bad$key": {"question": "Q", "expected_answer": "A"},
             "not-a-dict": "invalid",
             "empty-dict": {},
-            "blank-content": {"content": "   ", "answer": "A"},
-            "blank-answer": {"content": "Q", "answer": "   "},
-            "non-str-content": {"content": 123, "answer": "A"},
-            "non-str-answer": {"content": "Q", "answer": None},
-            "valid-2": {"content": "Q2", "answer": "A2", "category": "Fizyka"},
-            "valid-1": {"content": "Q1", "answer": "A1"},
+            "legacy-schema": {"content": "Q", "answer": "A"},
+            "blank-question": {"question": "   ", "expected_answer": "A"},
+            "blank-expected-answer": {"question": "Q", "expected_answer": "   "},
+            "non-str-question": {"question": 123, "expected_answer": "A"},
+            "non-str-expected-answer": {"question": "Q", "expected_answer": None},
+            "valid-2": {"question": "Q2", "expected_answer": "A2", "category": "Fizyka"},
+            "valid-1": {"question": "Q1", "expected_answer": "A1"},
         },
     )
     result = FlashcardService("questions").list_flashcards(page=1, page_size=10)
@@ -243,3 +245,54 @@ def test_list_flashcards_rejects_non_positive_pagination_args(
 ) -> None:
     with pytest.raises(ValueError):
         FlashcardService("questions").list_flashcards(page=page, page_size=page_size)
+
+
+def test_flashcard_id_round_trip_when_rtdb_key_matches_id_or_id_omitted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_db(
+        monkeypatch,
+        {
+            "question_001": {"id": "question_001", "question": "Q1", "expected_answer": "A1"},
+            "question_002": {"question": "Q2", "expected_answer": "A2"},
+        },
+    )
+    service = FlashcardService("questions")
+
+    listed = service.list_flashcards(page=1, page_size=10)
+    assert [item.id for item in listed.items] == ["question_001", "question_002"]
+    for item in listed.items:
+        assert service.get_flashcard_by_id(item.id) == item
+
+    seen: list[str] = []
+    for _ in range(2):
+        card = service.get_random_flashcard(seen)
+        assert service.get_flashcard_by_id(card.id) == card
+        assert card.id not in seen
+        seen.append(card.id)
+
+    assert set(seen) == {"question_001", "question_002"}
+    with pytest.raises(NoFlashcardsAvailableError):
+        service.get_random_flashcard(seen)
+
+
+def test_mismatched_inner_id_breaks_key_lookup_and_exclusion(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_db(
+        monkeypatch,
+        {
+            "question_005": {"id": "5", "question": "Q5", "expected_answer": "A5"},
+        },
+    )
+    service = FlashcardService("questions")
+
+    card = service.get_flashcard_by_id("question_005")
+    assert card.id == "5"
+
+    with pytest.raises(NoFlashcardsAvailableError):
+        service.get_flashcard_by_id("5")
+
+    assert service.get_random_flashcard(["5"]).id == "5"
+    with pytest.raises(NoFlashcardsAvailableError):
+        service.get_random_flashcard(["question_005"])
