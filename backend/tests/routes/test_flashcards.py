@@ -199,3 +199,47 @@ def test_list_flashcards_rejects_invalid_query_params_with_422(
 
     res = client.get(f"/api/flashcards?{query}")
     assert res.status_code == 422
+
+
+def test_flashcard_routes_round_trip_when_key_matches_id_and_404_on_key_id_mismatch(
+    flashcard_client: Callable[[dict[str, object] | None], TestClient],
+) -> None:
+    matching_client = flashcard_client(
+        {
+            "question_001": {"id": "question_001", "content": "Q1", "answer": "A1"},
+            "question_002": {"content": "Q2", "answer": "A2"},
+        }
+    )
+
+    listed = matching_client.get("/api/flashcards")
+    assert listed.status_code == 200
+    for item in listed.json()["items"]:
+        fetched = matching_client.get(f"/api/flashcards/{item['id']}")
+        assert fetched.status_code == 200
+        assert fetched.json() == item
+
+    seen: list[str] = []
+    for _ in range(2):
+        random_res = matching_client.post("/api/flashcards/random", json={"excluded_ids": seen})
+        assert random_res.status_code == 200
+        card = random_res.json()
+        fetched = matching_client.get(f"/api/flashcards/{card['id']}")
+        assert fetched.status_code == 200
+        assert fetched.json() == card
+        seen.append(card["id"])
+
+    assert set(seen) == {"question_001", "question_002"}
+    exhausted = matching_client.post("/api/flashcards/random", json={"excluded_ids": seen})
+    assert exhausted.status_code == 404
+    assert exhausted.json() == {"detail": "No available flashcards"}
+
+    mismatched_client = flashcard_client(
+        {
+            "question_005": {"id": "5", "content": "Q5", "answer": "A5"},
+        }
+    )
+    random_mismatched = mismatched_client.post("/api/flashcards/random")
+    assert random_mismatched.status_code == 200
+    assert random_mismatched.json()["id"] == "5"
+    assert mismatched_client.get("/api/flashcards/question_005").status_code == 200
+    assert mismatched_client.get("/api/flashcards/5").status_code == 404

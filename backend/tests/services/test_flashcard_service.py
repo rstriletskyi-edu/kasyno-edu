@@ -243,3 +243,54 @@ def test_list_flashcards_rejects_non_positive_pagination_args(
 ) -> None:
     with pytest.raises(ValueError):
         FlashcardService("questions").list_flashcards(page=page, page_size=page_size)
+
+
+def test_flashcard_id_round_trip_when_rtdb_key_matches_id_or_id_omitted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_db(
+        monkeypatch,
+        {
+            "question_001": {"id": "question_001", "content": "Q1", "answer": "A1"},
+            "question_002": {"content": "Q2", "answer": "A2"},
+        },
+    )
+    service = FlashcardService("questions")
+
+    listed = service.list_flashcards(page=1, page_size=10)
+    assert [item.id for item in listed.items] == ["question_001", "question_002"]
+    for item in listed.items:
+        assert service.get_flashcard_by_id(item.id) == item
+
+    seen: list[str] = []
+    for _ in range(2):
+        card = service.get_random_flashcard(seen)
+        assert service.get_flashcard_by_id(card.id) == card
+        assert card.id not in seen
+        seen.append(card.id)
+
+    assert set(seen) == {"question_001", "question_002"}
+    with pytest.raises(NoFlashcardsAvailableError):
+        service.get_random_flashcard(seen)
+
+
+def test_mismatched_inner_id_breaks_key_lookup_and_exclusion(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_db(
+        monkeypatch,
+        {
+            "question_005": {"id": "5", "content": "Q5", "answer": "A5"},
+        },
+    )
+    service = FlashcardService("questions")
+
+    card = service.get_flashcard_by_id("question_005")
+    assert card.id == "5"
+
+    with pytest.raises(NoFlashcardsAvailableError):
+        service.get_flashcard_by_id("5")
+
+    assert service.get_random_flashcard(["5"]).id == "5"
+    with pytest.raises(NoFlashcardsAvailableError):
+        service.get_random_flashcard(["question_005"])
