@@ -27,8 +27,8 @@ def test_get_random_flashcard_accepts_default_body_and_excluded_ids(
 ) -> None:
     client = flashcard_client(
         {
-            "card-1": {"content": "Q1", "answer": "A1", "category": "Historia"},
-            "card-2": {"content": "Q2", "answer": "A2"},
+            "card-1": {"question": "Q1", "expected_answer": "A1", "category": "Historia"},
+            "card-2": {"question": "Q2", "expected_answer": "A2"},
         }
     )
 
@@ -49,7 +49,7 @@ def test_get_random_flashcard_accepts_default_body_and_excluded_ids(
 def test_get_random_flashcard_returns_404_when_exhausted_and_422_on_oversized_list(
     flashcard_client: Callable[[dict[str, object] | None], TestClient],
 ) -> None:
-    client = flashcard_client({"card-1": {"content": "Q1", "answer": "A1"}})
+    client = flashcard_client({"card-1": {"question": "Q1", "expected_answer": "A1"}})
 
     exhausted = client.post("/api/flashcards/random", json={"excluded_ids": ["card-1"]})
     assert exhausted.status_code == 404
@@ -66,7 +66,7 @@ def test_get_concrete_flashcard_returns_card_or_404(
     flashcard_client: Callable[[dict[str, object] | None], TestClient],
 ) -> None:
     client = flashcard_client(
-        {"card-1": {"content": "Q1", "answer": "A1", "category": "Geografia"}}
+        {"card-1": {"question": "Q1", "expected_answer": "A1", "category": "Geografia"}}
     )
 
     found = client.get("/api/flashcards/card-1")
@@ -87,12 +87,12 @@ def test_list_flashcards_returns_sorted_paginated_cards_and_skips_malformed(
 ) -> None:
     client = flashcard_client(
         {
-            "card-3": {"content": "Q3", "answer": "A3", "category": "Historia"},
-            "bad.key": {"content": "Bad", "answer": "Bad"},
-            "malformed": {"content": "   ", "answer": "A"},
+            "card-3": {"question": "Q3", "expected_answer": "A3", "category": "Historia"},
+            "bad.key": {"question": "Bad", "expected_answer": "Bad"},
+            "malformed": {"question": "   ", "expected_answer": "A"},
             "not-a-dict": "nope",
-            "card-1": {"content": "Q1", "answer": "A1"},
-            "card-2": {"content": "Q2", "answer": "A2", "category": "Matematyka"},
+            "card-1": {"question": "Q1", "expected_answer": "A1"},
+            "card-2": {"question": "Q2", "expected_answer": "A2", "category": "Matematyka"},
         }
     )
 
@@ -131,7 +131,7 @@ def test_list_flashcards_paginates_slices_and_handles_out_of_range_pages(
 ) -> None:
     client = flashcard_client(
         {
-            f"card-{i}": {"content": f"Q{i}", "answer": f"A{i}"}
+            f"card-{i}": {"question": f"Q{i}", "expected_answer": f"A{i}"}
             for i in range(5, 0, -1)
         }
     )
@@ -206,8 +206,8 @@ def test_flashcard_routes_round_trip_when_key_matches_id_and_404_on_key_id_misma
 ) -> None:
     matching_client = flashcard_client(
         {
-            "question_001": {"id": "question_001", "content": "Q1", "answer": "A1"},
-            "question_002": {"content": "Q2", "answer": "A2"},
+            "question_001": {"id": "question_001", "question": "Q1", "expected_answer": "A1"},
+            "question_002": {"question": "Q2", "expected_answer": "A2"},
         }
     )
 
@@ -235,7 +235,7 @@ def test_flashcard_routes_round_trip_when_key_matches_id_and_404_on_key_id_misma
 
     mismatched_client = flashcard_client(
         {
-            "question_005": {"id": "5", "content": "Q5", "answer": "A5"},
+            "question_005": {"id": "5", "question": "Q5", "expected_answer": "A5"},
         }
     )
     random_mismatched = mismatched_client.post("/api/flashcards/random")

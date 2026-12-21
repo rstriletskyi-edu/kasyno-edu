@@ -95,19 +95,19 @@ def _is_safe_key(key: str) -> bool:
 
 
 def _parse_flashcard(key: str, data: dict[str, object]) -> FlashcardResponse | None:
-    content = data.get("content")
-    answer = data.get("answer")
-    if not isinstance(content, str) or not content.strip():
+    question = data.get("question")
+    expected_answer = data.get("expected_answer")
+    if not isinstance(question, str) or not question.strip():
         return None
-    if not isinstance(answer, str) or not answer.strip():
+    if not isinstance(expected_answer, str) or not expected_answer.strip():
         return None
 
     record_id = data.get("id")
     category = data.get("category")
     return FlashcardResponse(
         id=record_id if isinstance(record_id, str) and record_id.strip() else key,
-        question=content,
-        expected_answer=answer,
+        question=question,
+        expected_answer=expected_answer,
         category=category if isinstance(category, str) and category.strip() else "Ogólne",
     )
 
