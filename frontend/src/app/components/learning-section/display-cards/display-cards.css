@@ -118,6 +118,13 @@ p {
   font-size: 0.96rem;
 }
 
+.credits-badge .coin-icon {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
 .display-card-body {
   flex: 1;
   min-height: 0;

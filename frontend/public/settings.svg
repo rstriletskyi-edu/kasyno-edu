@@ -1,0 +1,54 @@
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 128 128"
+  width="128"
+  height="128"
+>
+  <defs>
+    <mask id="gear-mask">
+      <rect width="128" height="128" fill="white"/>
+      <circle cx="64" cy="64" r="20" fill="black"/>
+    </mask>
+  </defs>
+
+  <path
+    d="
+      M 55 5
+      H 73
+      L 77 19
+      L 87 23
+      L 99 14
+      L 112 27
+      L 103 39
+      L 107 49
+      L 123 55
+      V 73
+      L 107 77
+      L 103 87
+      L 112 99
+      L 99 112
+      L 87 103
+      L 77 107
+      L 73 123
+      H 55
+      L 51 107
+      L 41 103
+      L 29 112
+      L 16 99
+      L 25 87
+      L 21 77
+      L 5 73
+      V 55
+      L 21 51
+      L 25 41
+      L 16 29
+      L 29 16
+      L 41 25
+      L 51 21
+      Z
+    "
+    fill="#686868"
+    mask="url(#gear-mask)"
+  />
+</svg>

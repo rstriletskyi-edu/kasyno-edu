@@ -8,7 +8,7 @@
           [style.top.px]="coinStartY()"
           [style.animation-delay.ms]="$index * 120"
         >
-          🪙
+          <img class="coin-icon" src="/coin.svg" alt="Żeton" />
         </div>
       }
     </div>
@@ -105,7 +105,10 @@
           <div class="display-card-header display-card-header--back">
             <h2>
               Otrzymałeś kredytów:
-              <span class="credits-badge">🪙 {{ feedback.creditsReceived }}</span>
+              <span class="credits-badge">
+                <img class="coin-icon" src="/coin.svg" alt="Żeton" />
+                {{ feedback.creditsReceived }}</span
+              >
             </h2>
           </div>
 

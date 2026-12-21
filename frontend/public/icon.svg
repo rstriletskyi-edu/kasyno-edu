@@ -1,0 +1,20 @@
+<svg viewBox="0 0 128 128" width="128" height="128">
+    <rect x="25" y="12" width="78" height="104" rx="12"
+          fill="#D94B45" stroke="#8E2929" stroke-width="5"/>
+
+    <rect x="34" y="25" width="60" height="43" rx="5"
+          fill="#FFF4D6"/>
+
+    <g fill="#D94B45" font-size="25" font-weight="bold"
+       text-anchor="middle" font-family="Arial">
+        <text x="44" y="55">7</text>
+        <text x="64" y="55">7</text>
+        <text x="84" y="55">7</text>
+    </g>
+
+    <circle cx="64" cy="89" r="11" fill="#FFBB00"
+            stroke="#8E2929" stroke-width="3"/>
+
+    <rect x="43" y="106" width="42" height="5" rx="2"
+          fill="#8E2929"/>
+</svg>

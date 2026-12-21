@@ -243,3 +243,35 @@
     grid-template-columns: 1fr;
   }
 }
+
+.metric-value,
+.single-game-row dd {
+  display: inline-flex;
+  align-items: center;
+  flex-direction: row;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.metric-value .coin-icon,
+.single-game-row dd .coin-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+#stats-heading {
+  display: inline-flex;
+  align-items: center;
+  flex-direction: row;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.dice-icon {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  flex-shrink: 0;
+}

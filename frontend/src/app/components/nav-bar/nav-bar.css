@@ -250,6 +250,22 @@
   }
 }
 
+.wallet-amount {
+  display: inline-flex;
+  align-items: center;
+  flex-direction: row;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.wallet-amount .coin-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
 @media (max-width: 640px) {
   .casino-navbar {
     display: flex;
@@ -335,4 +351,20 @@
   margin: 12px 0 0;
   font-size: 0.95rem;
   color: #cbd5e1;
+}
+
+.logo-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-direction: row;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.logo-icon img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
 }

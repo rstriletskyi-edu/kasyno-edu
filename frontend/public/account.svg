@@ -1,0 +1,20 @@
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 128 128"
+  width="128"
+  height="128"
+>
+  <g fill="#686868">
+    <!-- Head -->
+    <circle cx="64" cy="48" r="23"/>
+
+    <!-- Shoulders and torso -->
+    <path d="
+      M 18 116
+      C 18 91, 38 75, 64 75
+      C 90 75, 110 91, 110 116
+      Z
+    "/>
+  </g>
+</svg>
