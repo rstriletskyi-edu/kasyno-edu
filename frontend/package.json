@@ -17,12 +17,12 @@
   "packageManager": "npm@12.0.1",
   "dependencies": {
     "@angular/cdk": "^22.3.4",
-    "@angular/common": "^22.0.0",
-    "@angular/compiler": "^22.0.0",
-    "@angular/core": "^22.0.0",
-    "@angular/forms": "^22.0.0",
-    "@angular/platform-browser": "^22.0.0",
-    "@angular/router": "^22.0.0",
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/forms": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "@angular/router": "^22.3.4",
     "@ng-icons/core": "^36.2.0",
     "@ng-icons/lucide": "^36.2.0",
     "@spartan-ng/brain": "^1.11.3",
@@ -37,9 +37,9 @@
     "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {
-    "@angular/build": "^22.0.7",
-    "@angular/cli": "^22.0.7",
-    "@angular/compiler-cli": "^22.0.0",
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.4",
     "@spartan-ng/cli": "^1.11.3",
     "@tailwindcss/postcss": "^4.3.5",
     "jsdom": "^28.0.0",
@@ -56,6 +56,8 @@
     "msgpackr-extract@3.0.7": true
   },
   "overrides": {
-    "@grpc/grpc-js": "^1.14.7"
+    "minimatch": "^11.0.10",
+    "semver@^7.0.0": "^7.8.6",
+    "vite": "^8.3.7"
   }
 }
