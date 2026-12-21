@@ -1,0 +1,11 @@
+# Used by render.sh when no SMTP settings are configured: alerts still fire and are visible
+# in Grafana (Alerting) and Alertmanager (127.0.0.1:9093), but nobody is emailed.
+route:
+  receiver: "null"
+  group_by: [alertname, env]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: "null"

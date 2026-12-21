@@ -1,0 +1,126 @@
+# Alert rules, shared by every environment. Alertmanager decides who gets an email:
+# prod: every alert; dev: only severity=critical (see alertmanager/).
+groups:
+  - name: availability
+    rules:
+      - alert: SiteDown
+        expr: probe_success{job="blackbox-public"} == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} is unreachable from the internet"
+          description: >-
+            The check through Cloudflare has failed for 3 minutes. If OriginDown is not
+            firing too, the problem is between users and the server (Cloudflare, DNS).
+
+      - alert: OriginDown
+        expr: probe_success{job="blackbox-origin"} == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "nginx on the server does not answer {{ $labels.instance }}"
+          description: >-
+            nginx, the backend behind it, or the TLS certificate on the server is broken.
+            Check `docker compose ps` and `docker compose logs nginx backend`.
+
+      - alert: BackendDown
+        expr: up{job="backend"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus cannot reach the backend (backend:8000/metrics)"
+          description: "The backend container is stopped or restarting. Check `docker compose logs backend`."
+
+      - alert: MonitoringTargetDown
+        expr: up{job!="backend"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Monitoring component {{ $labels.job }} is down"
+          description: "Its metrics (and the alerts based on them) are missing until it is back."
+
+  - name: tls
+    rules:
+      # Renewal is manual (docs/infrastructure/cert-manager-runbook.md): renew around 21 days before expiry.
+      - alert: CertExpiringSoon
+        expr: (probe_ssl_earliest_cert_expiry{job="blackbox-origin"} - time()) / 86400 < 21
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "TLS certificate expires in {{ $value | printf \"%.0f\" }} days: renew it"
+          description: "Follow the HTTPS certificate section of docs/infrastructure/cert-manager-runbook.md, then reload nginx."
+
+      - alert: CertExpiringCritical
+        expr: (probe_ssl_earliest_cert_expiry{job="blackbox-origin"} - time()) / 86400 < 7
+        for: 1h
+        labels:
+          severity: critical
+        annotations:
+          summary: "TLS certificate expires in {{ $value | printf \"%.0f\" }} days: the site will break"
+          description: "Renew now. If it was already renewed, nginx still serves the old one: reload nginx."
+
+  - name: backend
+    rules:
+      # Only with real traffic (> 3 requests a minute), so one error at night is not "100% errors".
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{job="backend", status="5xx"}[5m]))
+              / sum(rate(http_requests_total{job="backend"}[5m]))
+          ) > 0.05
+          and sum(rate(http_requests_total{job="backend"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of backend requests fail with 5xx"
+          description: "Check `docker compose logs backend`; often Firestore or an LLM provider is failing."
+
+      # LLM grading (/api/llm/...) is slow by nature and has its own dashboard panel.
+      - alert: HighLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{job="backend", handler!~"/api/llm/.*"}[5m]))
+          ) > 2
+          and sum(rate(http_request_duration_seconds_count{job="backend", handler!~"/api/llm/.*"}[5m])) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Backend p95 latency is {{ $value | printf \"%.1f\" }} s (above 2 s)"
+
+  - name: host
+    rules:
+      - alert: DiskAlmostFull
+        expr: |
+          1 - node_filesystem_avail_bytes{mountpoint="/", fstype!~"tmpfs|overlay"}
+            / node_filesystem_size_bytes{mountpoint="/", fstype!~"tmpfs|overlay"} > 0.85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk is {{ $value | humanizePercentage }} full"
+          description: "Free space with `docker system prune` (old images) before it reaches 100%."
+
+      - alert: DiskFull
+        expr: |
+          1 - node_filesystem_avail_bytes{mountpoint="/", fstype!~"tmpfs|overlay"}
+            / node_filesystem_size_bytes{mountpoint="/", fstype!~"tmpfs|overlay"} > 0.95
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Disk is {{ $value | humanizePercentage }} full: containers will start failing"
+
+      - alert: MemoryHigh
+        expr: 1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memory is {{ $value | humanizePercentage }} used"

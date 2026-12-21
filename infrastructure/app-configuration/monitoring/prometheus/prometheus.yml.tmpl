@@ -1,0 +1,68 @@
+# Template: render.sh fills in the APP_ENV and APP_DOMAIN placeholders per environment.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  # Added to every alert sent to Alertmanager, which routes dev and prod differently.
+  external_labels:
+    env: ${APP_ENV}
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
+
+  # FastAPI /metrics, read over the Docker network (nginx never serves /metrics).
+  - job_name: backend
+    static_configs:
+      - targets: ["backend:8000"]
+
+  # BEGIN linux-host (removed by render.sh when HOST_METRICS=false, e.g. on Windows)
+  - job_name: node-exporter
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  - job_name: cadvisor
+    scrape_interval: 30s
+    static_configs:
+      - targets: ["cadvisor:8080"]
+  # END linux-host
+
+  # The site as users see it: through Cloudflare.
+  - job_name: blackbox-public
+    metrics_path: /probe
+    params:
+      module: [http_public]
+    static_configs:
+      - targets:
+          - https://${APP_DOMAIN}/
+          - https://${APP_DOMAIN}/api/health
+    relabel_configs: &blackbox_relabel
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # nginx directly on the Docker network: checks our own (certbot) TLS certificate,
+  # which the public probe cannot see because Cloudflare presents its own certificate.
+  - job_name: blackbox-origin
+    metrics_path: /probe
+    params:
+      module: [http_origin]
+    static_configs:
+      - targets:
+          - https://nginx/api/health
+    relabel_configs: *blackbox_relabel

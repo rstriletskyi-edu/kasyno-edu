@@ -1,0 +1,38 @@
+# Template, used by render.sh when the SMTP settings are present (placeholders filled in per
+# environment). The SMTP password is never in this file: the container writes it to
+# /tmp/smtp_password at start, from the SMTP_PASSWORD environment variable.
+global:
+  smtp_smarthost: ${SMTP_SMARTHOST}
+  smtp_from: ${SMTP_FROM}
+  smtp_auth_username: ${SMTP_USER}
+  smtp_auth_password_file: /tmp/smtp_password
+  smtp_require_tls: true
+
+route:
+  receiver: "null"
+  group_by: [alertname, env]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    # prod: every alert by email.
+    - matchers: ['env="prod"']
+      receiver: email
+    # dev: only critical alerts by email; warnings are visible in Grafana only.
+    - matchers: ['severity="critical"']
+      receiver: email
+
+receivers:
+  - name: "null"
+  - name: email
+    email_configs:
+      - to: ${ALERT_EMAIL_TO}
+        send_resolved: true
+
+inhibit_rules:
+  # One email when the certificate is critical, not two.
+  - source_matchers: ['alertname="CertExpiringCritical"']
+    target_matchers: ['alertname="CertExpiringSoon"']
+    equal: [instance]
+  - source_matchers: ['alertname="DiskFull"']
+    target_matchers: ['alertname="DiskAlmostFull"']

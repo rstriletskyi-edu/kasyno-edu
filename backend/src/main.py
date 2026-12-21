@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from src.configs.settings import get_settings
+from src.middlewares.metrics import METRICS_PATH, PrometheusMiddleware, metrics_endpoint
 from src.middlewares.security import RateLimiterMiddleware, SecurityHeadersMiddleware
 from src.routes import auth, blackjack, flashcards, health, leaderboards, llm, ruleta, slots, users
 from src.services.flashcard_service import FlashcardService
@@ -47,6 +48,12 @@ def create_app(rate_limit_max: int = 100, rate_limit_window: int = 60) -> FastAP
     app.add_middleware(
         RateLimiterMiddleware, max_requests=rate_limit_max, window_seconds=rate_limit_window
     )
+    # Added last, so it is the outermost middleware and also counts 429s from the rate limiter.
+    # Health checks are left out: blackbox probes them every few seconds and would drown
+    # out real traffic in the request and error-rate metrics.
+    app.add_middleware(
+        PrometheusMiddleware, excluded_paths=frozenset({f"{settings.api_prefix}/health"})
+    )
 
     app.add_exception_handler(AppError, app_error_handler)
 
@@ -60,6 +67,8 @@ def create_app(rate_limit_max: int = 100, rate_limit_window: int = 60) -> FastAP
         leaderboard=app.state.leaderboard_service,
     )
     app.state.blackjack_store = BlackjackSessionStore()
+    # Root path, outside api_prefix: nginx only proxies /api/, so this stays internal.
+    app.add_route(METRICS_PATH, metrics_endpoint, include_in_schema=False)
     app.include_router(health.router, prefix=settings.api_prefix)
     app.include_router(auth.router, prefix=settings.api_prefix)
     app.include_router(flashcards.router, prefix=settings.api_prefix)
