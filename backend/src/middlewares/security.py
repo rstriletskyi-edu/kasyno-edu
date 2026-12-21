@@ -6,6 +6,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from src.middlewares.metrics import METRICS_PATH
+
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Enforces OWASP recommended security headers on all HTTP responses."""
@@ -29,8 +31,12 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
         self.requests: dict[str, list[float]] = defaultdict(list)
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
-        # Exempt CORS preflight and health checks
-        if request.method == "OPTIONS" or request.url.path.endswith("/health"):
+        # Exempt CORS preflight, health checks and Prometheus scrapes
+        if (
+            request.method == "OPTIONS"
+            or request.url.path.endswith("/health")
+            or request.url.path == METRICS_PATH
+        ):
             return await call_next(request)
 
         client_ip = request.client.host if request.client else "unknown"

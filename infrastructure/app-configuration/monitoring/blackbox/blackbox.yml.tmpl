@@ -1,0 +1,23 @@
+# Template: render.sh fills in the APP_DOMAIN placeholder per environment.
+modules:
+  # The public site through Cloudflare, like a user (GET, any 2xx).
+  http_public:
+    prober: http
+    timeout: 10s
+    http:
+      method: GET
+      preferred_ip_protocol: ip4
+      follow_redirects: true
+
+  # nginx on the Docker network (https://nginx/...). The TLS name and Host header are the
+  # real domain, so nginx serves its certificate and the check verifies it for that name.
+  http_origin:
+    prober: http
+    timeout: 10s
+    http:
+      method: GET
+      preferred_ip_protocol: ip4
+      headers:
+        Host: ${APP_DOMAIN}
+      tls_config:
+        server_name: ${APP_DOMAIN}

@@ -79,5 +79,8 @@ terraform.tfvars
 *.pem
 
 
-/infra-dev/ansible/secrets/*
+/infrastructure/ansible/secrets/*
 /infra-prod/
+# Monitoring: rendered config and local secrets (CD writes them on the server)
+/infrastructure/app-configuration/monitoring-config/
+/infrastructure/app-configuration/monitoring-secrets/

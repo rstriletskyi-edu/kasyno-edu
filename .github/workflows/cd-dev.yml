@@ -86,11 +86,24 @@ jobs:
     permissions:
       contents: read
       packages: read
+    env:
+      APP_ENV: dev
+      APP_DOMAIN: dev.edu-kasyno.online
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      # Fills in the dev values and checks the result with promtool / amtool / blackbox:
+      # a broken config fails here, before anything on the server changes.
+      - name: Render and validate monitoring config
+        env:
+          ALERT_EMAIL_TO: ${{ vars.ALERT_EMAIL_TO }}
+          SMTP_FROM: ${{ vars.SMTP_FROM }}
+          SMTP_SMARTHOST: ${{ vars.SMTP_SMARTHOST }}
+          SMTP_USER: ${{ vars.SMTP_USER }}
+        run: infrastructure/app-configuration/monitoring/render.sh "$RUNNER_TEMP/monitoring-config"
 
       - name: Configure SSH
         env:
@@ -110,9 +123,33 @@ jobs:
             IdentityFile ~/.ssh/id_deploy
             IdentitiesOnly yes
           EOF
-      - name: Copy compose and nginx config
+      - name: Copy compose, nginx and monitoring config
         run: |
-          scp -r infra-dev/app/docker-compose.yml infra-dev/app/nginx dev-server:/opt/kasyno/
+          scp -r infrastructure/app-configuration/docker-compose.yml \
+            infrastructure/app-configuration/docker-compose.monitoring.yml \
+            infrastructure/app-configuration/nginx dev-server:/opt/kasyno/
+          ssh dev-server 'rm -rf /opt/kasyno/monitoring-config'
+          scp -r "$RUNNER_TEMP/monitoring-config" dev-server:/opt/kasyno/monitoring-config
+      # Kept out of /opt/kasyno/.env, which the backend container reads in full.
+      - name: Write monitoring secrets
+        env:
+          GRAFANA_ADMIN_USER: ${{ vars.GRAFANA_ADMIN_USER }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+        run: |
+          if [ -z "$GRAFANA_ADMIN_PASSWORD" ]; then
+            echo "::error::Add the GRAFANA_ADMIN_PASSWORD secret to the dev environment (Settings > Environments > dev)."
+            exit 1
+          fi
+          case "$GRAFANA_ADMIN_USER$GRAFANA_ADMIN_PASSWORD$SMTP_PASSWORD" in
+            *"'"*) echo "::error::Grafana and SMTP credentials must not contain a single quote (')."; exit 1 ;;
+          esac
+          # Single quotes: Compose reads the values literally (no $ expansion).
+          printf "GF_SECURITY_ADMIN_USER='%s'\nGF_SECURITY_ADMIN_PASSWORD='%s'\n" \
+            "${GRAFANA_ADMIN_USER:-admin}" "$GRAFANA_ADMIN_PASSWORD" \
+            | ssh dev-server 'umask 077 && mkdir -p /opt/kasyno/monitoring-secrets && cat > /opt/kasyno/monitoring-secrets/grafana.env'
+          printf "SMTP_PASSWORD='%s'\n" "$SMTP_PASSWORD" \
+            | ssh dev-server 'umask 077 && cat > /opt/kasyno/monitoring-secrets/alertmanager.env'
       - name: Log in to GHCR on the server
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -121,18 +158,33 @@ jobs:
           printf '%s' "$GH_TOKEN" | ssh dev-server "docker login ghcr.io -u $GH_ACTOR --password-stdin"
       - name: Deploy and check health
         run: |
-          ssh dev-server "NEW_TAG=${{ github.sha }} bash -s" <<'EOF'
+          ssh dev-server "NEW_TAG=${{ github.sha }} APP_DOMAIN=$APP_DOMAIN bash -s" <<'EOF'
           set -uo pipefail
           trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
           cd /opt/kasyno
+          # Every docker compose call below (rollback included) covers app + monitoring;
+          # without this, --remove-orphans would delete the monitoring containers.
+          export COMPOSE_FILE=docker-compose.yml:docker-compose.monitoring.yml
+          export COMPOSE_PROFILES=linux
           PREV=$(cat .image_tag 2>/dev/null || true)
           export IMAGE_TAG="$NEW_TAG"
           docker compose pull
           docker compose up -d --remove-orphans
+          # Their config files were replaced: restart to re-read them (data stays in volumes).
+          docker compose restart prometheus alertmanager blackbox-exporter grafana
           for i in $(seq 1 30); do
-            if curl -fsS --resolve dev.edu-kasyno.online:443:127.0.0.1 https://dev.edu-kasyno.online/api/health >/dev/null; then
+            if curl -fsS --resolve "$APP_DOMAIN:443:127.0.0.1" "https://$APP_DOMAIN/api/health" >/dev/null; then
               echo "$NEW_TAG" > .image_tag
               echo "Deploy OK: $NEW_TAG"
+              # Monitoring problems are reported but never roll back the app.
+              for j in $(seq 1 12); do
+                if curl -fsS http://127.0.0.1:9090/-/ready >/dev/null && curl -fsS http://127.0.0.1:3000/api/health >/dev/null; then
+                  echo "Monitoring OK"
+                  exit 0
+                fi
+                sleep 5
+              done
+              echo "::warning::Prometheus or Grafana is not ready. Check: docker compose logs prometheus grafana"
               exit 0
             fi
             sleep 5

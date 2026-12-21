@@ -15,8 +15,8 @@ Who sets up what:
 
 | Tool | What it does | Where |
 |---|---|---|
-| Terraform | Creates the cloud network and the VM | `infra-dev/terraform` |
-| Ansible | Prepares the server, copies secrets | `infra-dev/ansible` |
+| Terraform | Creates the cloud network and the VM | `infrastructure/terraform` |
+| Ansible | Prepares the server, copies secrets | `infrastructure/ansible` |
 | GitHub Actions | Builds images, deploys, checks health | `.github/workflows/cd-dev.yml` |
 
 ## 1. Normal deploy
@@ -73,7 +73,7 @@ echo <old_commit_id> > .image_tag
 
 | Secret | Where | How to change |
 |---|---|---|
-| Backend `.env` and Firebase key | Only on the server (`/opt/kasyno`) | Edit `infra-dev/ansible/secrets/dev.env` (local, not in git), run `ansible-playbook -i inventory.ini secrets.yml`, then `docker compose restart backend` |
+| Backend `.env` and Firebase key | Only on the server (`/opt/kasyno`) | Edit `infrastructure/ansible/secrets/dev.env` (local, not in git), run `ansible-playbook -i inventory.ini secrets.yml`, then `docker compose restart backend` |
 | SSH key, host, user for the CD | GitHub → Settings → Environments → `dev` → Secrets | Edit there |
 | Firebase web values (frontend) | GitHub → Environments → `dev` → **Variables** | Edit there, then push a new commit (the values are baked into the image at build time) |
 
